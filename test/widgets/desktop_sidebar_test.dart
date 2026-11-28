@@ -12,12 +12,15 @@ import 'package:remedios_app_flutter/providers/lab_result_provider.dart';
 import 'package:remedios_app_flutter/providers/therapy_provider.dart';
 import 'package:remedios_app_flutter/providers/user_profile_provider.dart';
 import 'package:remedios_app_flutter/screens/main_shell.dart';
+import 'package:remedios_app_flutter/screens/treatments_screen.dart';
 import 'package:remedios_app_flutter/services/database_service.dart';
 
 import '../database_setup.dart';
 
-/// Barra lateral do desktop (>= 900px): abas principais + seção "Registros"
-/// com os mesmos atalhos do card "Meus cadastros" do Perfil.
+/// Barra lateral do desktop (>= 900px): abas principais + seção "Registros".
+/// Os Registros abrem DENTRO do shell (a lateral permanece visível, como
+/// nas abas) — inclusive pelo card "Meus cadastros" do Perfil. No mobile
+/// seguem como rota de página inteira.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -59,8 +62,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
   }
 
-  Future<void> pumpShellWide(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1000, 800);
+  Future<void> pumpShellWide(WidgetTester tester, {double height = 800}) async {
+    tester.view.physicalSize = Size(1000, height);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
@@ -110,7 +113,7 @@ void main() {
     },
   );
 
-  testWidgets('atalho Médicos abre a tela e volta para a lateral', (
+  testWidgets('atalho Médicos abre a tela dentro do shell (lateral fica)', (
     tester,
   ) async {
     await pumpShellWide(tester);
@@ -119,18 +122,41 @@ void main() {
     await pump(tester);
     await pump(tester);
 
-    // Tela de médicos empurrada sobre o shell (AppBar própria).
+    // Tela de médicos renderizada NO espaço de conteúdo (AppBar própria).
     expect(
-      find.descendant(of: find.byType(AppBar), matching: find.text('Seus médicos')),
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Seus médicos'),
+      ),
       findsOneWidget,
     );
 
-    // Volta: a lateral continua com o estado intacto.
-    await tester.tap(find.byType(BackButton));
-    await pump(tester);
-    await pump(tester);
+    // Barra lateral continua na tela — mesmo comportamento das abas.
     expect(find.text('REGISTROS'), findsOneWidget);
-    expect(find.text('Médicos'), findsOneWidget);
+    expect(find.text('Planos e convênios'), findsOneWidget);
+
+    // Não é rota empurrada: nada de botão de voltar.
+    expect(find.byType(BackButton), findsNothing);
+
+    // Item selecionado ganha a pill da lateral (fundo preenchido), como
+    // nas abas; os outros atalhos continuam transparentes.
+    Color bgOf(String label) => tester
+        .widget<Material>(
+          find
+              .ancestor(of: find.text(label), matching: find.byType(Material))
+              .first,
+        )
+        .color!;
+    expect(bgOf('Médicos'), isNot(Colors.transparent));
+    expect(bgOf('Exames'), Colors.transparent);
+
+    // Voltar para uma aba fecha o registro aberto — é o "voltar" natural.
+    await tester.tap(find.text('Tratamentos'));
+    await pump(tester);
+    await pump(tester);
+    expect(find.byType(TreatmentsScreen), findsOneWidget);
+    expect(find.text('Seus médicos'), findsNothing);
+    expect(find.text('REGISTROS'), findsOneWidget);
   });
 
   testWidgets('atalho Progresso abre a tela de progresso', (tester) async {
@@ -144,6 +170,44 @@ void main() {
       find.descendant(of: find.byType(AppBar), matching: find.text('Progresso')),
       findsOneWidget,
     );
+    // Padrão desktop: a lateral segue na tela com o registro aberto.
+    expect(find.text('REGISTROS'), findsOneWidget);
+  });
+
+  testWidgets('card "Meus cadastros" do Perfil também abre dentro do shell', (
+    tester,
+  ) async {
+    // Viewport alto: o ListView do Perfil é lazy e o card "Meus cadastros"
+    // fica abaixo da dobra em 800px — com 2400px ele é construído direto,
+    // sem depender de drags (instáveis no ambiente de teste).
+    await pumpShellWide(tester, height: 2400);
+
+    await tester.tap(find.text('Perfil'));
+    await pump(tester);
+    await pump(tester);
+
+    // Atalho do card (ListTile) — não o item da barra lateral.
+    final cardItem = find.descendant(
+      of: find.byType(ListTile),
+      matching: find.text('Médicos'),
+    );
+    expect(cardItem, findsOneWidget);
+    await tester.ensureVisible(cardItem);
+    await pump(tester);
+    await tester.tap(cardItem);
+    await pump(tester);
+    await pump(tester);
+
+    // Mesmo caminho das abas: conteúdo no shell, lateral intacta.
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Seus médicos'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('REGISTROS'), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
   });
 
   testWidgets('aba Perfil continua trocando o conteúdo pela lateral', (

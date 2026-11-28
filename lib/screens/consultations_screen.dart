@@ -12,6 +12,7 @@ import '../core/theme/app_theme.dart';
 import '../core/design/quick_action.dart';
 import '../widgets/ai_consultation_questions_sheet.dart';
 import '../widgets/consultation_form_dialog.dart';
+import 'registry_open.dart';
 import '../core/design/app_tokens.dart';
 import '../core/design/brand_colors.dart';
 import '../core/design/record_card.dart';
@@ -22,8 +23,6 @@ import '../widgets/skeleton.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/section_header.dart';
 import '../widgets/stepped_form_sheet.dart';
-import 'doctors_screen.dart';
-import 'exams_screen.dart';
 
 class ConsultationsScreen extends StatelessWidget {
   const ConsultationsScreen({super.key});
@@ -177,13 +176,9 @@ class ConsultationsScreen extends StatelessWidget {
                       child: QuickAction(
                         icon: Icons.science_outlined,
                         label: 'Exames — do pedido ao laudo',
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const ExamsScreen(),
-                            ),
-                          );
-                        },
+                        // Desktop: abre dentro do shell (lateral permanece);
+                        // mobile: rota cheia. Índice 1 = Exames.
+                        onTap: () => openRegistryScreen(context, 1),
                       ),
                     ),
                     if (hasConsultations) ...[
@@ -222,11 +217,8 @@ class ConsultationsScreen extends StatelessWidget {
                     if (doctorProvider.doctors.isEmpty) {
                       // Sem médico no catálogo, a consulta fica órfã —
                       // levar direto ao catálogo para começar por lá.
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => const DoctorsScreen(),
-                        ),
-                      );
+                      // Desktop: abre dentro do shell; mobile: rota cheia.
+                      openRegistryScreen(context, 0);
                     } else {
                       _openConsultationForm(context);
                     }

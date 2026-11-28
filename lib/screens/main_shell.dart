@@ -11,12 +11,9 @@ import '../services/notification_service.dart';
 import '../widgets/create_choice_sheet.dart';
 import 'consultations_screen.dart';
 import 'create_flows.dart';
-import 'doctors_screen.dart';
-import 'exams_screen.dart';
-import 'health_plans_screen.dart';
-import 'lab_results_screen.dart';
 import 'profile_screen.dart';
-import 'progress_screen.dart';
+import 'registry_entries.dart';
+import 'registry_open.dart';
 import 'today_screen.dart';
 import 'treatments_screen.dart';
 
@@ -26,8 +23,10 @@ import 'treatments_screen.dart';
 /// perguntando manual × foto quando existe leitura por IA. Em telas largas
 /// (>= 900px) a navegação vira uma barra lateral: abas principais + seção
 /// "Registros" (Médicos, Exames, Resultados de laboratório, Planos e
-/// convênios, Progresso) — os mesmos atalhos do card "Meus cadastros" do
-/// Perfil, agora direto na lateral.
+/// convênios, Progresso). Os Registros abrem DENTRO do shell — a lateral
+/// permanece visível como nas abas — e esse é o padrão de toda a versão
+/// desktop: o card "Meus cadastros" do Perfil abre pelo mesmo caminho
+/// (MainShellScope). No mobile as telas seguem como rota de página inteira.
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -43,6 +42,11 @@ class _MainShellState extends State<MainShell>
     with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
 
+  /// Tela de Registros aberta no espaço de conteúdo (desktop): null mostra
+  /// as abas normais; um índice de [kRegistryEntries] mostra aquela tela
+  /// com a barra lateral intacta — mesmo padrão das abas.
+  int? _openRegistryIndex;
+
   static const _breakpoint = 900.0;
 
   /// Crossfade calmo entre abas (fim do corte seco do IndexedStack).
@@ -53,8 +57,20 @@ class _MainShellState extends State<MainShell>
   );
 
   void _switchTab(int index) {
-    if (index == _selectedIndex) return;
-    setState(() => _selectedIndex = index);
+    if (_openRegistryIndex == null && index == _selectedIndex) return;
+    setState(() {
+      _selectedIndex = index;
+      _openRegistryIndex = null;
+    });
+    _tabFade.forward(from: 0);
+  }
+
+  /// Padrão desktop: Registros abrem como as abas — o conteúdo troca e a
+  /// barra lateral segue na tela. Qualquer aba principal fecha o registro
+  /// aberto (é o "voltar" natural).
+  void _openRegistry(int index) {
+    if (_openRegistryIndex == index) return;
+    setState(() => _openRegistryIndex = index);
     _tabFade.forward(from: 0);
   }
 
@@ -71,38 +87,6 @@ class _MainShellState extends State<MainShell>
       label: 'Consultas',
     ),
     (icon: Icons.person_outline, selectedIcon: Icons.person, label: 'Perfil'),
-  ];
-
-  /// Registros da barra lateral (desktop): mesmos destinos do card
-  /// "Meus cadastros" no Perfil — abertos por rota (chevron), como no
-  /// menu do mobile.
-  List<({IconData icon, String label, WidgetBuilder builder})>
-  get _sidebarRegistryItems => [
-    (
-      icon: Icons.medical_services_outlined,
-      label: 'Médicos',
-      builder: (_) => const DoctorsScreen(),
-    ),
-    (
-      icon: Icons.science_outlined,
-      label: 'Exames',
-      builder: (_) => const ExamsScreen(),
-    ),
-    (
-      icon: Icons.biotech_outlined,
-      label: 'Resultados de laboratório',
-      builder: (_) => const LabResultsScreen(),
-    ),
-    (
-      icon: Icons.health_and_safety_outlined,
-      label: 'Planos e convênios',
-      builder: (_) => const HealthPlansScreen(),
-    ),
-    (
-      icon: Icons.insights_outlined,
-      label: 'Progresso',
-      builder: (_) => const ProgressScreen(),
-    ),
   ];
 
   static const _pages = <Widget>[
@@ -254,20 +238,36 @@ class _MainShellState extends State<MainShell>
   Widget build(BuildContext context) {
     final isWide = MediaQuery.sizeOf(context).width >= _breakpoint;
 
-    final content = IndexedStack(index: _selectedIndex, children: _pages);
+    // Abas vivem no IndexedStack; um Registro aberto troca o conteúdo e a
+    // lateral segue na tela. O fade calmo vale para ambos (mesma
+    // controller _tabFade).
+    final openRegistry = _openRegistryIndex;
+    final content =
+        openRegistry == null
+        ? IndexedStack(index: _selectedIndex, children: _pages)
+        : kRegistryEntries[openRegistry].builder(context);
 
     return Scaffold(
       // AppShell pinta o brilho radial teal do PWA atrás de todas as abas.
       // Demo mode: banner no topo avisando que dados não persistem.
       body: isWide
-          ? Row(
-              children: [
-                _buildSidebar(),
-                const VerticalDivider(width: 1, thickness: 1),
-                Expanded(child: _wrapWithDemoBannerIfNeeded(content)),
-              ],
+          ? MainShellScope(
+              openRegistry: _openRegistry,
+              child: Row(
+                children: [
+                  _buildSidebar(),
+                  const VerticalDivider(width: 1, thickness: 1),
+                  Expanded(
+                    child: _wrapWithDemoBannerIfNeeded(
+                      FadeTransition(opacity: _tabFade, child: content),
+                    ),
+                  ),
+                ],
+              ),
             )
-          : _wrapWithDemoBannerIfNeeded(content),
+          : _wrapWithDemoBannerIfNeeded(
+              FadeTransition(opacity: _tabFade, child: content),
+            ),
       // Desktop: botão "Cadastrar" vive na própria barra lateral. Não
       // precisamos de um segundo FAB floating — era redundante e obstruía
       // conteúdo no rodapé. Mobile: mantém endFloat (não há lateral).
@@ -307,9 +307,9 @@ class _MainShellState extends State<MainShell>
   }
 
   /// Barra lateral do desktop: CTA de cadastro, abas principais (seleção
-  /// em pill) e a seção "Registros" com os atalhos antes espalhados no
-  /// card "Meus cadastros" do Perfil — agora direto na lateral, como no
-  /// menu da tela do mobile.
+  /// em pill) e a seção "Registros" com os mesmos atalhos do card "Meus
+  /// cadastros" do Perfil — abrem DENTRO do shell (lateral permanece),
+  /// no mesmo idioma das abas.
   ///
   /// Semântica: cada item de ABA é role=tab (mesmo contrato acessível do
   /// NavigationRail que este widget substituiu — o E2E navega por
@@ -345,17 +345,17 @@ class _MainShellState extends State<MainShell>
                       icon: _destinations[i].icon,
                       selectedIcon: _destinations[i].selectedIcon,
                       label: _destinations[i].label,
-                      selected: _selectedIndex == i,
+                      selected:
+                          _openRegistryIndex == null && _selectedIndex == i,
                       onTap: () => _switchTab(i),
                     ),
                   const _SidebarHeader('Registros'),
-                  for (final item in _sidebarRegistryItems)
+                  for (var i = 0; i < kRegistryEntries.length; i++)
                     _SidebarLinkItem(
-                      icon: item.icon,
-                      label: item.label,
-                      onTap: () => Navigator.of(
-                        context,
-                      ).push(MaterialPageRoute(builder: item.builder)),
+                      icon: kRegistryEntries[i].icon,
+                      label: kRegistryEntries[i].label,
+                      selected: _openRegistryIndex == i,
+                      onTap: () => _openRegistry(i),
                     ),
                 ],
               ),
@@ -367,7 +367,8 @@ class _MainShellState extends State<MainShell>
                 icon: _destinations[3].icon,
                 selectedIcon: _destinations[3].selectedIcon,
                 label: _destinations[3].label,
-                selected: _selectedIndex == 3,
+                selected:
+                    _openRegistryIndex == null && _selectedIndex == 3,
                 onTap: () => _switchTab(3),
               ),
             ),
@@ -587,29 +588,38 @@ class _SidebarNavItem extends StatelessWidget {
   }
 }
 
-/// Item de ATALHO da barra lateral ("Registros"): abre a tela por rota —
-/// chevron à direita, como no card "Meus cadastros" do Perfil.
+/// Item de ATALHO da barra lateral ("Registros"): abre a tela DENTRO do
+/// shell, com a lateral permanecendo visível. Selecionado vira a mesma
+/// pill das abas — o chevron só aparece quando é um caminho a seguir.
 class _SidebarLinkItem extends StatelessWidget {
   const _SidebarLinkItem({
     required this.icon,
     required this.label,
     required this.onTap,
+    this.selected = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final contentColor = selected
+        ? theme.colorScheme.onSecondaryContainer
+        : theme.colorScheme.onSurface;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Semantics(
         button: true,
+        selected: selected,
         label: label,
         child: Material(
-          color: Colors.transparent,
+          color: selected
+              ? theme.colorScheme.secondaryContainer
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(AppRadius.md),
           child: InkWell(
             onTap: onTap,
@@ -621,7 +631,9 @@ class _SidebarLinkItem extends StatelessWidget {
                   Icon(
                     icon,
                     size: 20,
-                    color: theme.colorScheme.onSurfaceVariant,
+                    color: selected
+                        ? theme.colorScheme.onSecondaryContainer
+                        : theme.colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -631,15 +643,16 @@ class _SidebarLinkItem extends StatelessWidget {
                       style: theme.textTheme.labelLarge?.copyWith(
                         height: 1.2,
                         fontWeight: FontWeight.w600,
-                        color: theme.colorScheme.onSurface,
+                        color: contentColor,
                       ),
                     ),
                   ),
-                  Icon(
-                    Icons.chevron_right,
-                    size: 18,
-                    color: theme.colorScheme.outline,
-                  ),
+                  if (!selected)
+                    Icon(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: theme.colorScheme.outline,
+                    ),
                 ],
               ),
             ),

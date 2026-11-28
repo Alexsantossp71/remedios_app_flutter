@@ -1,15 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/record_card.dart';
-import '../../doctors_screen.dart';
-import '../../exams_screen.dart';
-import '../../health_plans_screen.dart';
-import '../../lab_results_screen.dart';
-import '../../progress_screen.dart';
+import '../../registry_open.dart';
 import 'cadastro_icon_box.dart';
 
 /// Card "Meus cadastros": atalhos de navegação para as telas de
 /// médicos, exames, resultados de laboratório, planos e progresso.
+///
+/// Na versão desktop os atalhos abrem DENTRO do shell (barra lateral
+/// permanece visível — mesmo comportamento das abas) via MainShellScope;
+/// no mobile a mesma chamada empurra a rota de página inteira. Veja
+/// `openRegistryScreen`.
 class ProfileRegistryCard extends StatelessWidget {
   const ProfileRegistryCard({super.key});
 
@@ -31,11 +32,7 @@ class ProfileRegistryCard extends StatelessWidget {
               Icons.chevron_right,
               color: Theme.of(context).colorScheme.outline,
             ),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => const DoctorsScreen()),
-              );
-            },
+            onTap: () => openRegistryScreen(context, 0),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
           ListTile(
@@ -51,11 +48,7 @@ class ProfileRegistryCard extends StatelessWidget {
               Icons.chevron_right,
               color: Theme.of(context).colorScheme.outline,
             ),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => const ExamsScreen()),
-              );
-            },
+            onTap: () => openRegistryScreen(context, 1),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
           ListTile(
@@ -69,13 +62,7 @@ class ProfileRegistryCard extends StatelessWidget {
               Icons.chevron_right,
               color: Theme.of(context).colorScheme.outline,
             ),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => const LabResultsScreen(),
-                ),
-              );
-            },
+            onTap: () => openRegistryScreen(context, 2),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
           ListTile(
@@ -89,13 +76,7 @@ class ProfileRegistryCard extends StatelessWidget {
               Icons.chevron_right,
               color: Theme.of(context).colorScheme.outline,
             ),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => const HealthPlansScreen(),
-                ),
-              );
-            },
+            onTap: () => openRegistryScreen(context, 3),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
           ListTile(
@@ -109,11 +90,7 @@ class ProfileRegistryCard extends StatelessWidget {
               Icons.chevron_right,
               color: Theme.of(context).colorScheme.outline,
             ),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => const ProgressScreen()),
-              );
-            },
+            onTap: () => openRegistryScreen(context, 4),
           ),
         ],
       ),
