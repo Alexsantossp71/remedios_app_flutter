@@ -102,6 +102,51 @@ class _EmergencyCardState extends State<EmergencyCard> {
     }
   }
 
+  /// Bloco de contatos do cartão: TODOS os contatos cadastrados ficam
+  /// visíveis, um por linha — antes mostrava apenas o primeiro contato.
+  /// Sem contatos, mantém a linha "Nenhum cadastrado".
+  List<Widget> _contatosDoCartao(TextTheme textTheme, bool isDark) {
+    if (widget.contacts.isEmpty) {
+      return const [
+        _EmergencyRow(
+          label: 'Contato de emergência',
+          value: 'Nenhum cadastrado',
+        ),
+      ];
+    }
+    final label = widget.contacts.length == 1
+        ? 'Contato de emergência'
+        : 'Contatos de emergência';
+    return [
+      _EmergencyRow(
+        label: label,
+        value: _textoContato(widget.contacts.first),
+      ),
+      // Linhas seguintes alinhadas com o valor da primeira (indentação
+      // igual à largura da coluna de rótulos em _EmergencyRow).
+      for (final contato in widget.contacts.skip(1))
+        Padding(
+          padding: const EdgeInsets.only(top: 4, left: 140),
+          child: Text(
+            _textoContato(contato),
+            style: textTheme.bodyMedium?.copyWith(
+              color: isDark ? BrandColors.darkInk : BrandColors.ink,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+    ];
+  }
+
+  /// Linha do cartão para um contato: "Nome (parentesco) — telefone".
+  /// O parentesco entra entre parênteses quando informado.
+  String _textoContato(EmergencyContact contato) {
+    final nome = contato.parentesco.isNotEmpty
+        ? '${contato.nome} (${contato.parentesco})'
+        : contato.nome;
+    return '$nome — ${contato.telefone}';
+  }
+
   /// Retângulo do cartão em coordenadas globais — âncora do popover de
   /// compartilhamento no iPad/macOS; ignorado nas demais plataformas.
   Rect? _rectDaTela() {
@@ -117,9 +162,6 @@ class _EmergencyCardState extends State<EmergencyCard> {
     final textTheme = Theme.of(context).textTheme;
     final inkColor = isDark ? BrandColors.darkInk : BrandColors.ink;
     final mutedColor = isDark ? BrandColors.darkMuted : BrandColors.muted;
-    final mainContact = widget.contacts.isNotEmpty
-        ? widget.contacts.first
-        : null;
 
     return RecordCard(
       // Acento vermelho da marca: cartão de emergência pede atenção —
@@ -174,12 +216,7 @@ class _EmergencyCardState extends State<EmergencyCard> {
                     value: _resumoLista(widget.condicoesCronicas),
                   ),
                   const SizedBox(height: 6),
-                  _EmergencyRow(
-                    label: 'Contato de emergência',
-                    value: mainContact != null
-                        ? '${mainContact.nome} — ${mainContact.telefone}'
-                        : 'Nenhum cadastrado',
-                  ),
+                  ..._contatosDoCartao(textTheme, isDark),
                   const SizedBox(height: 12),
                   Text(
                     // Design audit: "Atualizado em" + date only (sem hora)

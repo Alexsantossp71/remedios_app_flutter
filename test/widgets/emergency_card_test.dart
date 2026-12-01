@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
+import 'package:remedios_app_flutter/models/emergency_contact.dart';
 import 'package:remedios_app_flutter/providers/user_profile_provider.dart';
 import 'package:remedios_app_flutter/screens/profile_screen.dart';
 import 'package:remedios_app_flutter/services/database_service.dart';
@@ -106,5 +107,51 @@ void main() {
     );
     expect(find.text('Cartão de emergência'), findsOneWidget);
     expect(find.byTooltip('Compartilhar como imagem'), findsOneWidget);
+  });
+
+  testWidgets('cartão lista todos os contatos de emergência cadastrados', (
+    tester,
+  ) async {
+    // SQLite (FFI) usa I/O real: chamadas de banco dentro do corpo do
+    // teste travam o fake-async sem runAsync — mesmo padrão do teste
+    // de consentimento do perfil.
+    await tester.runAsync(() async {
+      // Perfil mínimo faz o cartão aparecer desde já.
+      await provider.grantConsent();
+      await provider.addEmergencyContact(
+        EmergencyContact.create(
+          nome: 'Ana',
+          parentesco: 'Esposa',
+          telefone: '(11) 3333-3333',
+        ),
+      );
+      await provider.addEmergencyContact(
+        EmergencyContact.create(
+          nome: 'Bruno Silva',
+          telefone: '(11) 94444-4444',
+        ),
+      );
+    });
+
+    await pumpScreen(tester);
+
+    expect(find.text('Cartão de emergência'), findsOneWidget);
+    // Uma linha por contato, com todos visíveis no cartão.
+    expect(find.text('Ana (Esposa) — (11) 3333-3333'), findsOneWidget);
+    expect(find.text('Bruno Silva — (11) 94444-4444'), findsOneWidget);
+    // Rótulo no plural: aparece no cartão e no bloco do formulário.
+    expect(find.text('Contatos de emergência'), findsNWidgets(2));
+
+    // Ao remover um contato, o cartão reflete na hora e o rótulo
+    // volta ao singular (só existe no cartão, não no formulário).
+    final ana = provider.emergencyContacts
+        .where((c) => c.nome == 'Ana')
+        .single;
+    await tester.runAsync(() => provider.removeEmergencyContact(ana.id));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ana (Esposa) — (11) 3333-3333'), findsNothing);
+    expect(find.text('Bruno Silva — (11) 94444-4444'), findsOneWidget);
+    expect(find.text('Contato de emergência'), findsOneWidget);
   });
 }
