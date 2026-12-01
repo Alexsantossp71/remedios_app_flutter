@@ -121,6 +121,27 @@ void main() {
       expect(body['temperature'], 0.3);
       expect(body['messages'], isA<List<dynamic>>());
     });
+
+    test('extraBody entra no corpo do POST (reasoning_effort)', () async {
+      // Regressão 12/2026: o glm passou a raciocinar antes do JSON e o
+      // orçamento de tokens ia tudo embora; o serviço envia
+      // reasoning_effort=low para conter o raciocínio.
+      final client = RecordingClient((request) async => _chatContent('ok'));
+      final proxy = AiProxyClient(client: client, isWebOverride: false);
+      await proxy.chatCompletion(
+        messages: [
+          {'role': 'user', 'content': 'olá'},
+        ],
+        extraBody: const {'reasoning_effort': 'low'},
+      );
+
+      final body =
+          jsonDecode(client.requests.last.body) as Map<String, dynamic>;
+      expect(body['reasoning_effort'], 'low');
+      // Os campos padrão continuam presentes junto do extra.
+      expect(body['stream'], isFalse);
+      expect(body['messages'], isA<List<dynamic>>());
+    });
   });
 
   group('AiProxyClient — fallback de modelos', () {

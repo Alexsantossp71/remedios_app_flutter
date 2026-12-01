@@ -50,23 +50,30 @@ class AiProxyClient {
 
   /// Lista curada de modelos NVIDIA com endpoint gratuito, na ordem de
   /// preferência para tarefas de texto (igual ao cliente do PWA).
+  ///
+  /// Auditado em 12/2026: `meta/muse-glimmer-30b` saiu da conta do proxy
+  /// (o catálogo /v1/models não o anuncia mais e o Worker responde 403) —
+  /// restaram 4 modelos na allowlist. O glm é o mais rápido com
+  /// `reasoning_effort: low` (ver [AiService]); o step-5 é o fallback
+  /// confiável; o lightning ainda queima o orçamento em raciocínio; o VL
+  /// é o último recurso de texto.
   static const List<String> textFallbacks = [
     'z-ai/glm-5.3-flash',
     'stepfun-ai/step-5-preview',
-    'meta/muse-glimmer-30b',
-    'nvidia/nemotron-3.5-super-vl-120b-a12b',
     'nvidia/nemotron-3.5-lightning-30b-a3b',
+    'nvidia/nemotron-3.5-super-vl-120b-a12b',
   ];
 
-  /// Ordem de preferência para tarefas com imagem. Os modelos de texto
-  /// ficam por último: recebem a mesma mensagem, não conseguem ver a
-  /// imagem e respondem sem conteúdo — viram erro amigável na UI.
+  /// Ordem de preferência para tarefas com imagem. O único VL restante na
+  /// conta (`meta/llama-3.2-90b-vision-instruct` também saiu do catálogo)
+  /// vem primeiro; os modelos de texto ficam por último: recebem a mesma
+  /// mensagem, não conseguem ver a imagem e respondem sem conteúdo —
+  /// viram erro amigável na UI.
   static const List<String> visionFallbacks = [
     'nvidia/nemotron-3.5-super-vl-120b-a12b',
-    'meta/llama-3.2-90b-vision-instruct',
-    'meta/muse-glimmer-30b',
     'stepfun-ai/step-5-preview',
     'z-ai/glm-5.3-flash',
+    'nvidia/nemotron-3.5-lightning-30b-a3b',
   ];
 
   /// Modelos de raciocínio (nemotron-super-vl, glm-5.3-flash) demoram
@@ -74,7 +81,11 @@ class AiProxyClient {
   /// toda chamada no meio e derrubava o usuário para o fallback. Falhas
   /// reais (rede, 403, 404) retornam imediatamente, sem esperar o
   /// timeout, então o fallback rápido não é afetado.
-  static const Duration defaultRequestTimeout = Duration(seconds: 30);
+  ///
+  /// 12/2026: o glm passou a raciocinar muito mais sem `reasoning_effort:
+  /// low` (1799 tokens no prompt de interações, 50 s) e o step-5 chega a
+  /// ~23 s — 30 s virou apertado para o fallback; 45 s cobre os dois.
+  static const Duration defaultRequestTimeout = Duration(seconds: 45);
   static const Duration catalogTimeout = Duration(seconds: 8);
   static const Duration catalogTtl = Duration(minutes: 5);
 
@@ -105,6 +116,9 @@ class AiProxyClient {
 
   /// Mensagens no formato OpenAI; [content] pode ser String ou lista de
   /// partes `{'type': 'text'|'image_url', ...}` (igual ao PWA).
+  ///
+  /// [extraBody] carrega parâmetros adicionais do corpo (ex.:
+  /// `reasoning_effort: 'low'`) — mesclado no POST para o modelo escolhido.
   Future<String> chatCompletion({
     required List<Map<String, dynamic>> messages,
     String? model,
@@ -113,6 +127,7 @@ class AiProxyClient {
     double temperature = 0.2,
     Duration requestTimeout = defaultRequestTimeout,
     int maxModels = 3,
+    Map<String, dynamic>? extraBody,
   }) async {
     final preferred = <String>[
       if (model != null && model.trim().isNotEmpty) model.trim(),
@@ -138,6 +153,7 @@ class AiProxyClient {
           maxTokens: maxTokens,
           temperature: temperature,
           requestTimeout: requestTimeout,
+          extraBody: extraBody,
         );
       } on AiException catch (error) {
         lastError = error;
@@ -175,6 +191,7 @@ class AiProxyClient {
     required int maxTokens,
     required double temperature,
     required Duration requestTimeout,
+    Map<String, dynamic>? extraBody,
   }) async {
     try {
       final response = await _client
@@ -187,6 +204,7 @@ class AiProxyClient {
               'temperature': temperature,
               'max_tokens': maxTokens,
               'stream': false,
+              ...?extraBody,
             }),
           )
           .timeout(requestTimeout);

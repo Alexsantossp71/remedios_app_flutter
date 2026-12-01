@@ -381,6 +381,9 @@ void main() {
         FakeAiClient((request) async {
           final body = jsonDecode(request.body) as Map<String, dynamic>;
           expect(body['max_tokens'], 1800);
+          // Regressão 12/2026: sem reasoning_effort=low o glm gasta TODO o
+          // orçamento raciocinando (1799 tokens) e devolve content vazio.
+          expect(body['reasoning_effort'], 'low');
           expect(
             (body['messages'][0]['content'] as String),
             contains('1. Losartana — 50 mg'),
@@ -433,10 +436,13 @@ void main() {
     test('suggestSchedule manda data block e sanitiza resposta', () async {
       final service = serviceWith(
         FakeAiClient((request) async {
-          final content =
-              jsonDecode(request.body)['messages'][0]['content'] as String;
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          final content = body['messages'][0]['content'] as String;
           expect(content, contains('[t1]'));
           expect(content, contains('horários atuais: 08:00'));
+          // Regressão 12/2026: o timeout de 9 s cortava o Flash (agora
+          // raciocina ~8 s mesmo com low) antes de qualquer resposta.
+          expect(body['reasoning_effort'], 'low');
           return chat(
             jsonEncode({
               'summary': 'Sem mudança segura.',

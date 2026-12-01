@@ -15,6 +15,11 @@ import 'ai_proxy_client.dart';
 export 'ai/ai_models.dart';
 export 'ai/ai_sanitizers.dart';
 
+/// Parâmetro padrão das tarefas de texto: raciocínio curto no glm (o
+/// provedor passou a gastar centenas de tokens raciocinando antes do
+/// JSON e o orçamento de tokens ia tudo embora — ver doc da classe).
+const Map<String, dynamic> kReasoningLow = {'reasoning_effort': 'low'};
+
 /// Ferramentas de IA do PWA "Remédio na Hora" portadas para o Flutter via
 /// mesmo proxy (Cloudflare Worker). As funções são informativas: nenhum
 /// resultado altera dados do app por conta própria — a decisão é sempre do
@@ -24,6 +29,12 @@ export 'ai/ai_sanitizers.dart';
 /// interface: texto cortado em limites definidos, listas filtradas e,
 /// no consultor de horários, checagens determinísticas (contagem de doses
 /// e intervalo mínimo) que não dependem da honestidade do modelo.
+///
+/// 12/2026: o glm-5.3-flash passou a raciocinar LONGO antes de responder
+/// (1799 tokens de raciocínio no prompt de interações — 50 s, `content`
+/// vazio por fim=length). `reasoning_effort: 'low'` zera esse raciocínio
+/// (resposta em ~8-13 s com JSON válido) e é enviado em TODAS as tarefas
+/// de texto; os modelos de visão continuam sem o parâmetro.
 class AiService {
   AiService({AiProxyClient? proxyClient})
     : _proxy = proxyClient ?? AiProxyClient();
@@ -66,6 +77,7 @@ class AiService {
       model: AiProxyClient.defaultTextModel,
       maxTokens: 1800,
       temperature: 0.1,
+      extraBody: kReasoningLow,
     );
 
     return sanitizeInteractionReport(aiExtractJson(content));
@@ -97,6 +109,7 @@ class AiService {
       model: AiProxyClient.defaultTextModel,
       maxTokens: 1200,
       temperature: 0.3,
+      extraBody: kReasoningLow,
     );
 
     return sanitizeMedicationGuide(aiExtractJson(content));
@@ -115,7 +128,9 @@ class AiService {
       );
     }
 
-    // Tarefa de JSON curto: prioriza um modelo Flash rápido (igual ao PWA).
+    // Tarefa de JSON curto: prioriza um modelo Flash rápido (igual ao
+    // PWA). Com `reasoning_effort: low` o Flash responde em ~8 s; o
+    // timeout cobre o fallback step-5 (~23 s) e sobra para o 3º modelo.
     final content = await _proxy.chatCompletion(
       messages: [
         {
@@ -126,8 +141,9 @@ class AiService {
       model: 'z-ai/glm-5.3-flash',
       maxTokens: 1100,
       temperature: 0.2,
-      requestTimeout: const Duration(seconds: 9),
-      maxModels: 2,
+      requestTimeout: const Duration(seconds: 25),
+      maxModels: 3,
+      extraBody: kReasoningLow,
     );
 
     return sanitizeScheduleAdvice(aiExtractJson(content), meds);
@@ -164,6 +180,7 @@ class AiService {
       model: AiProxyClient.defaultTextModel,
       maxTokens: 700,
       temperature: 0.4,
+      extraBody: kReasoningLow,
     );
 
     return sanitizeConsultationQuestions(aiExtractJson(content));
@@ -298,6 +315,7 @@ class AiService {
       model: AiProxyClient.defaultTextModel,
       maxTokens: 400,
       temperature: 0.1,
+      extraBody: kReasoningLow,
     );
 
     final parsed = aiExtractJson(content);

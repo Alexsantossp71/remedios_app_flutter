@@ -218,6 +218,9 @@ void main() {
     test('modelo de visão padrão e fallbacks começam com modelos de visão', () {
       // O padrão precisa ser um VL de verdade e rápido; os candidatos de
       // texto só podem aparecer no fim — não veem a imagem e respondem vazio.
+      // 12/2026: a conta só tem UM modelo de visão na allowlist (llama-vision
+      // e muse-glimmer saíram do catálogo), então o primeiro candidato é o
+      // VL e todos os demais são de texto.
       expect(
         AiProxyClient.defaultVisionModel,
         contains('vl'),
@@ -229,11 +232,10 @@ void main() {
       );
       expect(
         AiProxyClient.visionFallbacks
-            .take(2)
-            .where((m) => m.contains('vision') || m.contains('vl'))
-            .length,
-        2,
-        reason: 'os dois primeiros candidatos devem aceitar imagem',
+            .skip(1)
+            .where((m) => m.contains('vision') || m.contains('vl')),
+        isEmpty,
+        reason: 'após o VL restante, só modelos de texto',
       );
     });
   });
