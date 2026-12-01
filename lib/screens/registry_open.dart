@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'registry_entries.dart';
 
+/// Quem importa `registry_open.dart` também enxerga [RegistryPage] — o
+/// enum é parte do contrato de abertura de Registros.
+export 'registry_entries.dart';
+
 /// Escopo exposto pelo [MainShell] enquanto a barra lateral do desktop
 /// está visível (largura >= 900px). O card "Meus cadastros" do Perfil usa
 /// este escopo para abrir as telas de Registros DENTRO do shell — a
@@ -17,27 +21,29 @@ class MainShellScope extends InheritedWidget {
     required super.child,
   });
 
-  /// Abre a tela de Registros [index] no espaço de conteúdo do shell.
-  final void Function(int index) openRegistry;
+  /// Abre a tela de Registros [page] no espaço de conteúdo do shell.
+  final void Function(RegistryPage page) openRegistry;
 
+  /// Leitura SEM registrar dependência: só é chamada em handlers de toque,
+  /// nunca durante o build — o escopo não precisa reconstruir ninguém.
   static MainShellScope? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<MainShellScope>();
+      context.getInheritedWidgetOfExactType<MainShellScope>();
 
   @override
   bool updateShouldNotify(MainShellScope oldWidget) => false;
 }
 
-/// Abre a tela de Registros [registryIndex] pelo caminho padrão da versão
-/// desktop: com a barra lateral presente o conteúdo troca dentro do shell
-/// (lateral continua visível); sem ela (mobile) a tela empurra a rota
-/// cheia, com botão de voltar na AppBar.
-void openRegistryScreen(BuildContext context, int registryIndex) {
+/// Abre a tela de Registros [page] pelo caminho padrão da versão desktop:
+/// com a barra lateral presente o conteúdo troca dentro do shell (lateral
+/// continua visível); sem ela (mobile) a tela empurra a rota cheia, com
+/// botão de voltar na AppBar.
+void openRegistryScreen(BuildContext context, RegistryPage page) {
   final scope = MainShellScope.maybeOf(context);
   if (scope != null) {
-    scope.openRegistry(registryIndex);
+    scope.openRegistry(page);
     return;
   }
   Navigator.of(context).push(
-    MaterialPageRoute(builder: kRegistryEntries[registryIndex].builder),
+    MaterialPageRoute(builder: (_) => page.screen),
   );
 }

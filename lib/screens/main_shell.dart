@@ -12,7 +12,6 @@ import '../widgets/create_choice_sheet.dart';
 import 'consultations_screen.dart';
 import 'create_flows.dart';
 import 'profile_screen.dart';
-import 'registry_entries.dart';
 import 'registry_open.dart';
 import 'today_screen.dart';
 import 'treatments_screen.dart';
@@ -43,9 +42,9 @@ class _MainShellState extends State<MainShell>
   int _selectedIndex = 0;
 
   /// Tela de Registros aberta no espaço de conteúdo (desktop): null mostra
-  /// as abas normais; um índice de [kRegistryEntries] mostra aquela tela
-  /// com a barra lateral intacta — mesmo padrão das abas.
-  int? _openRegistryIndex;
+  /// as abas normais; um [RegistryPage] mostra aquela tela com a barra
+  /// lateral intacta — mesmo padrão das abas.
+  RegistryPage? _openRegistryPage;
 
   static const _breakpoint = 900.0;
 
@@ -57,10 +56,10 @@ class _MainShellState extends State<MainShell>
   );
 
   void _switchTab(int index) {
-    if (_openRegistryIndex == null && index == _selectedIndex) return;
+    if (_openRegistryPage == null && index == _selectedIndex) return;
     setState(() {
       _selectedIndex = index;
-      _openRegistryIndex = null;
+      _openRegistryPage = null;
     });
     _tabFade.forward(from: 0);
   }
@@ -68,9 +67,9 @@ class _MainShellState extends State<MainShell>
   /// Padrão desktop: Registros abrem como as abas — o conteúdo troca e a
   /// barra lateral segue na tela. Qualquer aba principal fecha o registro
   /// aberto (é o "voltar" natural).
-  void _openRegistry(int index) {
-    if (_openRegistryIndex == index) return;
-    setState(() => _openRegistryIndex = index);
+  void _openRegistry(RegistryPage page) {
+    if (_openRegistryPage == page) return;
+    setState(() => _openRegistryPage = page);
     _tabFade.forward(from: 0);
   }
 
@@ -241,11 +240,11 @@ class _MainShellState extends State<MainShell>
     // Abas vivem no IndexedStack; um Registro aberto troca o conteúdo e a
     // lateral segue na tela. O fade calmo vale para ambos (mesma
     // controller _tabFade).
-    final openRegistry = _openRegistryIndex;
+    final openRegistry = _openRegistryPage;
     final content =
         openRegistry == null
         ? IndexedStack(index: _selectedIndex, children: _pages)
-        : kRegistryEntries[openRegistry].builder(context);
+        : openRegistry.screen;
 
     return Scaffold(
       // AppShell pinta o brilho radial teal do PWA atrás de todas as abas.
@@ -346,16 +345,16 @@ class _MainShellState extends State<MainShell>
                       selectedIcon: _destinations[i].selectedIcon,
                       label: _destinations[i].label,
                       selected:
-                          _openRegistryIndex == null && _selectedIndex == i,
+                          _openRegistryPage == null && _selectedIndex == i,
                       onTap: () => _switchTab(i),
                     ),
                   const _SidebarHeader('Registros'),
-                  for (var i = 0; i < kRegistryEntries.length; i++)
+                  for (final page in RegistryPage.values)
                     _SidebarLinkItem(
-                      icon: kRegistryEntries[i].icon,
-                      label: kRegistryEntries[i].label,
-                      selected: _openRegistryIndex == i,
-                      onTap: () => _openRegistry(i),
+                      icon: page.icon,
+                      label: page.label,
+                      selected: _openRegistryPage == page,
+                      onTap: () => _openRegistry(page),
                     ),
                 ],
               ),
@@ -368,7 +367,7 @@ class _MainShellState extends State<MainShell>
                 selectedIcon: _destinations[3].selectedIcon,
                 label: _destinations[3].label,
                 selected:
-                    _openRegistryIndex == null && _selectedIndex == 3,
+                    _openRegistryPage == null && _selectedIndex == 3,
                 onTap: () => _switchTab(3),
               ),
             ),

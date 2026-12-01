@@ -32,7 +32,7 @@ class ProfileRegistryCard extends StatelessWidget {
               Icons.chevron_right,
               color: Theme.of(context).colorScheme.outline,
             ),
-            onTap: () => openRegistryScreen(context, 0),
+            onTap: () => openRegistryScreen(context, RegistryPage.doctors),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
           ListTile(
@@ -48,7 +48,7 @@ class ProfileRegistryCard extends StatelessWidget {
               Icons.chevron_right,
               color: Theme.of(context).colorScheme.outline,
             ),
-            onTap: () => openRegistryScreen(context, 1),
+            onTap: () => openRegistryScreen(context, RegistryPage.exams),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
           ListTile(
@@ -62,7 +62,8 @@ class ProfileRegistryCard extends StatelessWidget {
               Icons.chevron_right,
               color: Theme.of(context).colorScheme.outline,
             ),
-            onTap: () => openRegistryScreen(context, 2),
+            onTap:
+                () => openRegistryScreen(context, RegistryPage.labResults),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
           ListTile(
@@ -76,7 +77,8 @@ class ProfileRegistryCard extends StatelessWidget {
               Icons.chevron_right,
               color: Theme.of(context).colorScheme.outline,
             ),
-            onTap: () => openRegistryScreen(context, 3),
+            onTap:
+                () => openRegistryScreen(context, RegistryPage.healthPlans),
           ),
           const Divider(height: 1, indent: 16, endIndent: 16),
           ListTile(
@@ -90,7 +92,7 @@ class ProfileRegistryCard extends StatelessWidget {
               Icons.chevron_right,
               color: Theme.of(context).colorScheme.outline,
             ),
-            onTap: () => openRegistryScreen(context, 4),
+            onTap: () => openRegistryScreen(context, RegistryPage.progress),
           ),
         ],
       ),

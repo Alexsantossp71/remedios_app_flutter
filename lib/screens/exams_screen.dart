@@ -114,8 +114,11 @@ class ExamsScreen extends StatelessWidget {
                     IconButton(
                       tooltip: 'Resultados de laboratório',
                       // Desktop: abre dentro do shell (lateral permanece);
-                      // mobile: rota cheia. Índice 2 = Resultados.
-                      onPressed: () => openRegistryScreen(context, 2),
+                      // mobile: rota cheia.
+                      onPressed: () => openRegistryScreen(
+                        context,
+                        RegistryPage.labResults,
+                      ),
                       icon: const Icon(Icons.biotech_outlined),
                     ),
                     IconButton(

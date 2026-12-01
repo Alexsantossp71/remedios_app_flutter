@@ -177,8 +177,11 @@ class ConsultationsScreen extends StatelessWidget {
                         icon: Icons.science_outlined,
                         label: 'Exames — do pedido ao laudo',
                         // Desktop: abre dentro do shell (lateral permanece);
-                        // mobile: rota cheia. Índice 1 = Exames.
-                        onTap: () => openRegistryScreen(context, 1),
+                        // mobile: rota cheia.
+                        onTap: () => openRegistryScreen(
+                          context,
+                          RegistryPage.exams,
+                        ),
                       ),
                     ),
                     if (hasConsultations) ...[
@@ -218,7 +221,7 @@ class ConsultationsScreen extends StatelessWidget {
                       // Sem médico no catálogo, a consulta fica órfã —
                       // levar direto ao catálogo para começar por lá.
                       // Desktop: abre dentro do shell; mobile: rota cheia.
-                      openRegistryScreen(context, 0);
+                      openRegistryScreen(context, RegistryPage.doctors);
                     } else {
                       _openConsultationForm(context);
                     }
