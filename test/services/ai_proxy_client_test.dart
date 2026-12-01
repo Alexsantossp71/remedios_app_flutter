@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:remedios_app_flutter/core/app_identity.dart';
 import 'package:remedios_app_flutter/services/ai_proxy_client.dart';
 
 /// Registra pedidos e responde conforme o cenário do teste.
@@ -101,6 +102,39 @@ void main() {
 
       final post = client.requests.firstWhere((r) => r.method == 'POST');
       expect(post.headers.containsKey('Origin'), isFalse);
+    });
+
+    test('web NÃO envia X-App-Token (preflight CORS do Worker rejeita)', () async {
+      // Regressão 12/2026: com X-App-Token no pedido, o preflight do
+      // Worker (allow-headers: Content-Type, Accept, Authorization)
+      // reprovava e o navegador bloqueava TODAS as chamadas de IA —
+      // interações e consultor de horários caíam no "Não foi possível
+      // conectar". O Worker responde 200 sem o token (verificado ao
+      // vivo), então no web ele não vai.
+      final client = RecordingClient((request) async => _chatContent('ok'));
+      final proxy = AiProxyClient(client: client, isWebOverride: true);
+      await proxy.chatCompletion(
+        messages: [
+          {'role': 'user', 'content': 'olá'},
+        ],
+      );
+
+      expect(client.requests, isNotEmpty);
+      final post = client.requests.firstWhere((r) => r.method == 'POST');
+      expect(post.headers.containsKey('x-app-token'), isFalse);
+    });
+
+    test('nativo mantém X-App-Token (não há preflight fora do navegador)', () async {
+      final client = RecordingClient((request) async => _chatContent('ok'));
+      final proxy = AiProxyClient(client: client, isWebOverride: false);
+      await proxy.chatCompletion(
+        messages: [
+          {'role': 'user', 'content': 'olá'},
+        ],
+      );
+
+      final post = client.requests.firstWhere((r) => r.method == 'POST');
+      expect(post.headers['x-app-token'], appToken);
     });
 
     test('corpo do pedido é o formato OpenAI sem streaming', () async {

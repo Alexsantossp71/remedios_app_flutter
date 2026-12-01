@@ -104,13 +104,21 @@ class AiProxyClient {
   DateTime? _catalogExpiresAt;
 
   Map<String, String> _headers() {
+    // No navegador a lista allow-headers do preflight do Worker é fixa
+    // ("Content-Type, Accept, Authorization") — um header fora dela (ex.:
+    // X-App-Token) faz o navegador BLOQUEAR a chamada antes de sair, e
+    // todas as ferramentas de IA caem no "Não foi possível conectar"
+    // (12/2026). O Worker não exige o token (responde 200 sem ele), então
+    // ele só vai em chamadas nativas, onde não existe preflight.
     final headers = <String, String>{
       'Content-Type': 'application/json',
       'Accept': 'application/json',
-      // P2-7: identifica o app oficial para o proxy/serverless.
-      appTokenHeader: appToken,
     };
-    if (!_isWeb) headers['Origin'] = nativeOrigin;
+    if (!_isWeb) {
+      // P2-7: identifica o app oficial para o proxy/serverless.
+      headers[appTokenHeader] = appToken;
+      headers['Origin'] = nativeOrigin;
+    }
     return headers;
   }
 
