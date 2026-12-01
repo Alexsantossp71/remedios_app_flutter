@@ -67,55 +67,58 @@ class PrivacyNoticeCard extends StatelessWidget {
           const SizedBox(height: 10),
           row(
             'Finalidade',
-            'organizar tratamentos, doses, consultas, exames e informações '
-                'de saúde para exibição, histórico e lembretes. O app não '
-                'substitui orientação de médico ou farmacêutico.',
+            'guardar e organizar o que você registra no app: tratamentos, '
+                'doses, consultas, exames e outras informações de saúde. '
+                'O app ajuda na sua rotina, mas não substitui a orientação '
+                'de um médico ou farmacêutico.',
           ),
           row(
             'Base legal',
-            'o uso de dados sensíveis depende da hipótese legal aplicável '
-                'e de consentimento específico quando solicitado pelo app. '
-                'Este aviso não substitui uma avaliação jurídica da operação.',
+            'dados de saúde são considerados sensíveis pela lei (LGPD). '
+                'Por isso, o app só usa essas informações quando você '
+                'autoriza — a autorização aparece na tela e você pode '
+                'apagar tudo quando quiser.',
           ),
           row(
             'Controlador e contato',
-            'Remédio na Hora (Alexsantossp71). Para solicitações sobre dados, '
-                'utilize os canais de contato publicados no repositório do projeto.',
+            'Remédio na Hora. Quer pedir, corrigir ou apagar seus dados? '
+                'Fale com o responsável pelo app pelos canais publicados '
+                'no repositório do projeto.',
           ),
           row(
             'Armazenamento local',
-            'os registros são mantidos no armazenamento do dispositivo ou '
-                'navegador. Isso não equivale a armazenamento criptografado: '
-                'proteja o aparelho, a sessão e os arquivos exportados.',
+            'os registros ficam salvos só no seu aparelho ou navegador. '
+                'Ajude a mantê-los seguros: proteja o aparelho, feche a '
+                'sessão quando precisar e guarde bem os arquivos que '
+                'exportar.',
           ),
           row(
             'Recursos conectados',
-            'quando você escolhe recursos de IA, os dados necessários à '
-                'solicitação — que podem incluir medicamentos, doses, '
-                'instruções e imagens de documentos de saúde — são enviados '
-                'pela internet ao proxy do projeto e ao provedor de IA '
-                'configurado (atualmente NVIDIA). Não envie informações que '
-                'não sejam necessárias. As políticas desses serviços também '
-                'se aplicam. A leitura de cartão por OCR envia a imagem ao '
-                'servidor do projeto para processamento; confira os dados '
-                'reconhecidos antes de salvá-los.',
+            'recursos de inteligência artificial (IA) são opcionais. Ao '
+                'usá-los, o necessário para responder pode ser enviado '
+                'pela internet ao servidor do projeto e ao serviço de IA '
+                'usado hoje (NVIDIA): nomes de remédios, doses, instruções '
+                'e, em alguns casos, fotos de documentos de saúde. Envie '
+                'só o que for preciso. A leitura de cartão por OCR também '
+                'envia a foto ao servidor do projeto — confira o resultado '
+                'antes de salvar.',
           ),
           row(
             'Backup e compartilhamento',
-            'os backups são arquivos JSON legíveis e não criptografados pelo '
-                'app. Guarde-os em local protegido e não os compartilhe. '
-                'O cartão de emergência pode conter dados pessoais quando '
-                'você escolhe compartilhá-lo.',
+            'o arquivo de backup é aberto e legível, e o app não o '
+                'protege com senha automaticamente. Guarde em local seguro '
+                'e não compartilhe. O cartão de emergência também traz '
+                'dados pessoais quando você escolhe compartilhá-lo.',
           ),
           row(
             'Seus direitos',
-            'você pode solicitar acesso, correção, eliminação e informações '
-                'sobre o tratamento, nos termos do art. 18 da LGPD e conforme aplicável. '
-                'Use “Apagar meus dados” na seção Dados '
-                'e privacidade para remover os registros locais e o cofre '
-                'com a senha de proteção — o app volta a ser como uma '
-                'primeira instalação; isso não '
-                'apaga cópias que você já exportou ou dados enviados a serviços externos.',
+            'a lei (art. 18 da LGPD) garante a você: acessar seus dados, '
+                'corrigir erros, pedir a exclusão e saber como eles são '
+                'usados. Para apagar tudo daqui, use “Apagar meus dados” '
+                'na seção Dados e privacidade — o app volta a ser como '
+                'numa primeira instalação, e a senha do cofre também é '
+                'apagada. Isso não apaga cópias que você já exportou nem '
+                'o que já foi enviado a serviços externos.',
           ),
         ],
       ),
