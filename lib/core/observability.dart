@@ -1,5 +1,7 @@
 import 'package:sentry_flutter/sentry_flutter.dart';
 
+import '../services/cookie_consent_service.dart';
+
 /// Observabilidade de falhas em produção (P3-2 da auditoria arquitetural).
 ///
 /// O Sentry é **dormant por default**: só inicializa quando o DSN é fornecido
@@ -80,13 +82,21 @@ bool _looksSensitive(String key) {
       lower.contains('diagnosis');
 }
 
-/// Inicializa o Sentry apenas se `SENTRY_DSN` foi definido em tempo de build.
+/// Inicializa o Sentry apenas se `SENTRY_DSN` foi definido em tempo de build
+/// E o visitante aceitou os recursos opcionais no banner de cookies
+/// ([CookieConsent.accepted]).
 ///
-/// Chame uma única vez no boot (`main`), antes de `runApp`. Sem o DSN, retorna
-/// imediatamente — o app roda sem telemetria e nenhum dado sensível sai.
-Future<void> setupObservability() async {
+/// Chame uma única vez no boot (`main`), antes de `runApp`, já com a decisão
+/// do [CookieConsentService] carregada. Sem DSN, retorna imediatamente — o
+/// app roda sem telemetria. Com DSN mas sem aceite (decisão pendente ou
+/// "apenas essenciais"), a telemetria NÃO inicializa: nenhum dado sai do
+/// dispositivo sem consentimento explícito.
+Future<void> setupObservability({
+  CookieConsent consent = CookieConsent.undecided,
+}) async {
   const dsn = String.fromEnvironment('SENTRY_DSN');
   if (dsn.isEmpty) return;
+  if (consent != CookieConsent.accepted) return;
 
   await SentryFlutter.init((options) {
     options.dsn = dsn;

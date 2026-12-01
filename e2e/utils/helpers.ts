@@ -73,6 +73,10 @@ export async function waitForAppReady(
   //     dados)" (in-memory mock). The E2E suite exercises the persistent
   //     flow, so click "Entrar" whenever the boot screen is up. Idempotent:
   //     no-op if the button is not rendered.
+  //
+  //     Before that, answer the cookie consent banner (first visit on the
+  //     context) so it never overlays the screens the suites interact with.
+  await ensureCookieConsentAccepted(page);
   await ensureWelcomePassed(page);
 
   // 4. On web with a fresh browser profile, the app boots into the
@@ -113,6 +117,30 @@ export async function ensureWelcomePassed(page: Page) {
     await enter.click();
   } catch {
     // Boot screen not present — nothing to dismiss.
+  }
+}
+
+/** Answer the cookie consent banner by clicking "Aceitar todos".
+ *
+ * The consent banner rides on top of the boot screen (and follows the user
+ * through the vault gate, the profile invitation and the main shell) until a
+ * decision is stored in localStorage. Suites exercise the diary UI, not the
+ * banner, so accept it once here: the decision persists in the browser
+ * context and the banner never comes back. The banner also gates real
+ * telemetry: "Aceitar todos" is what enables Sentry reports in DSN builds.
+ *
+ * Idempotent: polls briefly and no-ops when the banner is not rendered
+ * (decision already stored in this context). Short polling instead of a
+ * fixed waitFor so returning sessions don't pay the full timeout.
+ */
+export async function ensureCookieConsentAccepted(page: Page) {
+  const accept = page.getByRole('button', { name: 'Aceitar todos' }).first();
+  for (let i = 0; i < 10; i++) {
+    if (await accept.isVisible().catch(() => false)) {
+      await accept.click();
+      return;
+    }
+    await page.waitForTimeout(500);
   }
 }
 

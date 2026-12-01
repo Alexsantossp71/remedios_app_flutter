@@ -227,7 +227,7 @@ void main() {
       expect(avisoTop, greaterThan(contatosTop));
     });
 
-    testWidgets('convite de primeiro uso NÃO mostra contatos de emergência', (
+    testWidgets('convite de primeiro uso MOSTRA contatos de emergência', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(800, 3200);
@@ -235,12 +235,22 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
-        MaterialApp(home: ProfileSetupScreen(onFinish: (_) {})),
+        MaterialApp(home: ProfileSetupScreen(onFinish: (_, __) {})),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('Quem vai usar o app?'), findsOneWidget);
-      expect(find.text('Contatos de emergência'), findsNothing);
+      // O convite pede o cadastro de contatos pelo mesmo slot do card da
+      // aba Perfil (pedido do usuário) — entre Observações e o aviso LGPD.
+      final titleFinder = find.text('Contatos de emergência');
+      expect(titleFinder, findsOneWidget);
+      final observacoesTop = tester
+          .getTopLeft(find.widgetWithText(TextFormField, 'Observações'))
+          .dy;
+      final contatosTop = tester.getTopLeft(titleFinder).dy;
+      final avisoTop = tester.getTopLeft(find.text('Aviso de privacidade')).dy;
+      expect(contatosTop, greaterThan(observacoesTop));
+      expect(avisoTop, greaterThan(contatosTop));
     });
   });
 }

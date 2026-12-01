@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../core/service_locator.dart';
 import '../core/theme/app_theme.dart';
+import '../models/emergency_contact.dart';
 import '../providers/consultation_provider.dart';
 import '../providers/doctor_provider.dart';
 import '../providers/exam_provider.dart';
@@ -29,6 +30,7 @@ import '../services/notification_service.dart';
 import '../services/therapy_storage_service.dart';
 import '../services/web_reminder_service.dart';
 import '../widgets/boot_loader.dart';
+import '../widgets/cookie_consent_banner.dart';
 import '../widgets/database_unlock_gate.dart';
 import 'boot/boot_steps.dart';
 
@@ -39,6 +41,10 @@ import 'boot/boot_steps.dart';
 /// entry point.
 
 /// Configuração comum de MaterialApp (tema, locale, semantics).
+///
+/// Todas as telas de entrada (BootLoader, gate do cofre, convite de perfil)
+/// ficam sob o [CookieConsentGate]: o banner de cookies acompanha o visitante
+/// até que ele aceite ou recuse — a decisão é a mesma em qualquer árvore.
 MaterialApp _materialApp({required Widget home}) {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
@@ -52,7 +58,8 @@ MaterialApp _materialApp({required Widget home}) {
       GlobalCupertinoLocalizations.delegate,
     ],
     supportedLocales: const [Locale('pt', 'BR'), Locale('en', 'US')],
-    home: home,
+    // Cookies só existem no navegador — no nativo o banner não é montado.
+    home: CookieConsentGate(enabled: kIsWeb, child: home),
   );
 }
 
@@ -124,15 +131,19 @@ void runUnlockGate(NotificationService notifications) {
 
 /// Mostra o convite de preenchimento do perfil — tela única exibida logo
 /// depois da criação do cofre, na primeira interação com o app (web).
-/// O usuário preenche os dados de saúde (salvos no banco pelo
-/// [bootstrapApp] assim que os providers sobem) ou pula; de qualquer
-/// forma, a navegação seguinte é o diário (MainShell).
+/// O usuário preenche os dados de saúde e cadastra contatos de emergência
+/// (ambos salvos no banco pelo [bootstrapApp] assim que os providers sobem)
+/// ou pula; de qualquer forma, a navegação seguinte é o diário (MainShell).
 void runFirstRunProfileSetup(NotificationService notifications) {
   runApp(
     _materialApp(
       home: ProfileSetupScreen(
-        onFinish: (UserProfile? profile) =>
-            bootstrapApp(notifications, initialProfile: profile),
+        onFinish: (UserProfile? profile, List<EmergencyContact> contacts) =>
+            bootstrapApp(
+              notifications,
+              initialProfile: profile,
+              initialContacts: contacts,
+            ),
       ),
     ),
   );
@@ -162,9 +173,14 @@ Future<void> exitDemoMode(NotificationService notifications) async {
 /// não-nulo, é persistido no banco logo após a inicialização dos providers
 /// — antes do primeiro frame do app, para que a aba Perfil já mostre os
 /// dados. Nulo = usuário pulou o convite (nada é gravado).
+///
+/// [initialContacts] são os contatos de emergência cadastrados no convite;
+/// são gravados independentemente do perfil (o usuário pode preencher só os
+/// contatos e pular o formulário de saúde).
 Future<void> bootstrapApp(
   NotificationService notifications, {
   UserProfile? initialProfile,
+  List<EmergencyContact> initialContacts = const [],
 }) async {
   final therapyProvider = TherapyProvider(
     notifications: notifications,
@@ -193,9 +209,13 @@ Future<void> bootstrapApp(
   await userProfileProvider.initialize();
 
   // Primeira interação (cofre recém-criado): persiste o perfil preenchido
-  // no convite — ou nada, quando o usuário pulou.
+  // no convite — ou nada, quando o usuário pulou. Os contatos de emergência
+  // cadastrados no convite são gravados mesmo sem perfil preenchido.
   if (initialProfile != null) {
     await userProfileProvider.saveProfile(initialProfile);
+  }
+  for (final contact in initialContacts) {
+    await userProfileProvider.addEmergencyContact(contact);
   }
 
   WebReminderService.instance.attach(therapyProvider);
@@ -234,7 +254,10 @@ class RemediosApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       supportedLocales: const [Locale('pt', 'BR'), Locale('en', 'US')],
-      home: const MainShell(),
+      // Mesmo gate das telas de entrada: se o visitante chega ao diário sem
+      // ter decidido sobre cookies (entrou antes de decidir), o banner o
+      // segue até a decisão.
+      home: CookieConsentGate(enabled: kIsWeb, child: const MainShell()),
     );
   }
 }

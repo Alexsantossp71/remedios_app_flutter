@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/emergency_contact.dart';
 import '../../models/user_profile.dart';
 import '../../widgets/app_snack_bar.dart';
 import 'profile_validators.dart';
+import 'widgets/emergency_contact_dialog.dart';
+import 'widgets/emergency_contacts_card.dart';
 import 'widgets/profile_form_card.dart';
 
 /// Convite de preenchimento do perfil — tela única exibida logo depois da
@@ -13,19 +16,30 @@ import 'widgets/profile_form_card.dart';
 /// porque o gate só cria cofre quando não há envelope em localStorage.
 ///
 /// É uma tela coletora: NÃO toca no banco. O [UserProfile] montado no
-/// formulário é entregue via [onFinish] e persistido pelo bootstrap assim
-/// que os providers sobem (`bootstrapApp(initialProfile:)` em
-/// `app_bootstrap.dart`). Ao pular, entrega null — nenhum dado é gravado e
-/// o usuário pode preencher depois na aba Perfil.
+/// formulário E os contatos de emergência cadastrados são entregues via
+/// [onFinish] e persistidos pelo bootstrap assim que os providers sobem
+/// (`bootstrapApp(initialProfile:, initialContacts:)` em
+/// `app_bootstrap.dart`). Ao pular, entrega (null, []) — nenhum dado é
+/// gravado e o usuário pode preencher depois na aba Perfil.
+///
+/// O cadastro de contatos de emergência é PEDIDO explicitamente (é o que
+/// alimenta o cartão de emergência do app) e entra pelo mesmo slot
+/// `emergencyContacts` do [ProfileFormCard] usado na aba Perfil — mesmo
+/// lugar da tela (entre Observações e o aviso LGPD), mesma apresentação.
+/// Não é obrigatório: o usuário pode salvar o perfil sem contatos e
+/// adicioná-los depois.
 ///
 /// Reaproveita o mesmo [ProfileFormCard] da aba Perfil (mesmos campos,
-/// validadores e aviso LGPD), com o botão "Salvar e começar".
+/// validadores e aviso LGPD), com o botão "Salvar e começar", e o mesmo
+/// par card/dialog de contatos da aba Perfil.
 class ProfileSetupScreen extends StatefulWidget {
   const ProfileSetupScreen({super.key, required this.onFinish});
 
   /// Entrega o resultado da tela: [UserProfile] preenchido quando o usuário
-  /// salva, ou null quando pula. Chamado no máximo uma vez.
-  final ValueChanged<UserProfile?> onFinish;
+  /// salva (null quando pula) e os contatos de emergência cadastrados
+  /// (vazios quando nenhum). Chamado no máximo uma vez.
+  final void Function(UserProfile? profile, List<EmergencyContact> contacts)
+      onFinish;
 
   @override
   State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
@@ -55,6 +69,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   TipoSanguineo? _tipoSanguineo;
   List<String> _alergias = [];
   List<String> _condicoesCronicas = [];
+  List<EmergencyContact> _contacts = [];
   bool _consentGranted = false;
 
   @override
@@ -93,6 +108,31 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (picked != null) {
       setState(() => _dataNascimento = picked);
     }
+  }
+
+  /// Abre o dialog de contato (criação ou edição) e aplica o resultado na
+  /// lista local — as operações de banco ficam para o bootstrap/Perfil.
+  /// Espelha `_editContact` da aba Perfil, mas gravando no estado da tela.
+  Future<void> _addOrEditContact([EmergencyContact? existing]) async {
+    final result = await showDialog<EmergencyContact>(
+      context: context,
+      builder: (_) => EmergencyContactDialog(contact: existing),
+    );
+    if (result == null) return;
+    setState(() {
+      final index = _contacts.indexWhere((c) => c.id == result.id);
+      if (index >= 0) {
+        _contacts[index] = result;
+      } else {
+        _contacts = [..._contacts, result];
+      }
+    });
+  }
+
+  void _removeContact(EmergencyContact contact) {
+    setState(() {
+      _contacts = _contacts.where((c) => c.id != contact.id).toList();
+    });
   }
 
   /// Valida o formulário e entrega o [UserProfile] preenchido. O
@@ -143,6 +183,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         createdAt: nowIso,
         updatedAt: nowIso,
       ),
+      List.of(_contacts),
     );
   }
 
@@ -150,7 +191,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   /// aba Perfil.
   void _skip() {
     FocusScope.of(context).unfocus();
-    widget.onFinish(null);
+    widget.onFinish(null, const []);
   }
 
   /// Traz à viewport o primeiro campo com erro de validação.
@@ -192,9 +233,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     const SizedBox(height: 8),
                     Text(
                       'Preencha seu perfil para o app montar seu cartão de '
-                      'emergência e personalizar o diário. Tudo fica salvo '
-                      'somente neste aparelho — e você pode pular agora e '
-                      'completar depois na aba Perfil.',
+                      'emergência e personalizar o diário — e cadastre os '
+                      'contatos que devem ser avisados em uma emergência. '
+                      'Tudo fica salvo somente neste aparelho; você também '
+                      'pode pular agora e completar depois na aba Perfil.',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         height: 1.4,
@@ -261,6 +303,40 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                         }
                         return error;
                       },
+                      // Contatos de emergência pelo mesmo slot da aba
+                      // Perfil: pede o cadastro de forma explícita, mas
+                      // deixa pular (o cartão de emergência funciona igual
+                      // quando os contatos forem adicionados depois).
+                      emergencyContacts: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Contatos de emergência',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Quem deve ser avisado se algo acontecer com '
+                            'você? Cadastre pelo menos uma pessoa de '
+                            'confiança — os contatos aparecem no seu cartão '
+                            'de emergência e ficam salvos só neste aparelho.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          EmergencyContactsCard(
+                            contacts: _contacts,
+                            isDark: theme.brightness == Brightness.dark,
+                            onAdd: () => _addOrEditContact(),
+                            onEdit: _addOrEditContact,
+                            onRemove: _removeContact,
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 12),
                     TextButton.icon(

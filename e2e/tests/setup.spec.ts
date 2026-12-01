@@ -4,6 +4,7 @@ import {
   bootAndEnableSemantics,
   ensureWelcomePassed,
   ensureDatabaseUnlocked,
+  ensureCookieConsentAccepted,
   fillFlutterField,
 } from '../utils/helpers';
 
@@ -105,6 +106,7 @@ test.describe('First-run profile invitation (after vault creation)', () => {
     // mounts is a no-op and leaves the DOM blind, silently skipping Entrar
     // and the vault setup.
     await bootAndEnableSemantics(page);
+    await ensureCookieConsentAccepted(page);
     await ensureWelcomePassed(page);
     const flow = await ensureDatabaseUnlocked(page, {
       dismissProfileInvitation: false,

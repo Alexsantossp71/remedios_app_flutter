@@ -6,6 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'core/app_bootstrap.dart';
 import 'core/observability.dart';
 import 'core/service_locator.dart';
+import 'services/cookie_consent_service.dart';
 import 'services/notification_service.dart';
 
 // Re-export para que testes e integration tests que importam main.dart
@@ -26,7 +27,15 @@ Future<void> main() async {
   }
 
   setupServiceLocator();
-  await setupObservability();
+
+  // Consentimento de cookies (web): carrega a decisão persistida ANTES de
+  // subir qualquer árvore — o banner do [CookieConsentGate] e o gate de
+  // telemetria do [setupObservability] dependem dela.
+  await CookieConsentService.instance.load();
+
+  // Telemetria de erros só inicializa com DSN no build E consentimento
+  // "Aceitar todos" — decisão pendente ou "apenas essenciais" = nada sai.
+  await setupObservability(consent: CookieConsentService.instance.decision);
 
   final notifications = sl<NotificationService>();
   await notifications.init();

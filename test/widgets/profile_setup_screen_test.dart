@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
+import 'package:remedios_app_flutter/models/emergency_contact.dart';
 import 'package:remedios_app_flutter/models/user_profile.dart';
 import 'package:remedios_app_flutter/screens/profile/profile_setup_screen.dart';
 
@@ -15,6 +16,13 @@ Finder buttonWithLabel(String label) => find.ancestor(
   matching: find.byWidgetPredicate((widget) => widget is ButtonStyleButton),
 );
 
+/// Resultado entregue pelo convite: perfil (null = pulou) + contatos.
+class SetupResult {
+  const SetupResult(this.profile, this.contacts);
+  final UserProfile? profile;
+  final List<EmergencyContact> contacts;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -24,11 +32,13 @@ void main() {
 
   Future<void> pumpScreen(
     WidgetTester tester, {
-    required ValueChanged<UserProfile?> onFinish,
+    required void Function(UserProfile? profile, List<EmergencyContact> contacts)
+    onFinish,
   }) async {
-    // Viewport alto: o formulário do perfil tem ~1600px; sem isso o
-    // ListView lazy não constrói os campos de baixo (peso/altura,
-    // consentimento) e o tap cai fora da tela (800x600 padrão).
+    // Viewport alto: o formulário do perfil + a seção de contatos de
+    // emergência passam de 2000px; sem isso o ListView lazy não constrói
+    // os campos de baixo (peso/altura, consentimento) e o tap cai fora da
+    // tela (800x600 padrão).
     tester.view.physicalSize = const Size(800, 3200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -42,8 +52,12 @@ void main() {
   testWidgets('mostra o convite com título, formulário e opções de saída', (
     tester,
   ) async {
-    final results = <UserProfile?>[];
-    await pumpScreen(tester, onFinish: results.add);
+    final results = <SetupResult>[];
+    await pumpScreen(
+      tester,
+      onFinish: (profile, contacts) =>
+          results.add(SetupResult(profile, contacts)),
+    );
 
     expect(find.text('Quem vai usar o app?'), findsOneWidget);
     expect(find.text('Salvar e começar'), findsOneWidget);
@@ -54,28 +68,44 @@ void main() {
     expect(find.text('Condições crônicas'), findsOneWidget);
     // Consentimento LGPD específico e destacado (art. 11).
     expect(find.textContaining('Autorizo o tratamento'), findsOneWidget);
+    // Contatos de emergência são PEDIDOS no convite (pedido do usuário) —
+    // mesmo slot do card de Perfil, entre Observações e o aviso.
+    expect(find.text('Contatos de emergência'), findsOneWidget);
+    expect(find.textContaining('Quem deve ser avisado'), findsOneWidget);
+    expect(find.text('Adicionar contato'), findsOneWidget);
     // Nada é entregue sem interação do usuário.
     expect(results, isEmpty);
   });
 
-  testWidgets('pular entrega null — nenhum dado é gravado', (tester) async {
-    final results = <UserProfile?>[];
-    await pumpScreen(tester, onFinish: results.add);
+  testWidgets('pular entrega null e lista vazia — nenhum dado é gravado', (
+    tester,
+  ) async {
+    final results = <SetupResult>[];
+    await pumpScreen(
+      tester,
+      onFinish: (profile, contacts) =>
+          results.add(SetupResult(profile, contacts)),
+    );
 
-    // Mesmo com dados digitados, pular não entrega perfil.
+    // Mesmo com dados digitados, pular não entrega perfil nem contatos.
     await tester.enterText(find.byType(TextFormField).first, 'Maria');
     await tester.tap(find.text('Pular por agora'));
     await tester.pumpAndSettle();
 
     expect(results, hasLength(1));
-    expect(results.single, isNull);
+    expect(results.single.profile, isNull);
+    expect(results.single.contacts, isEmpty);
   });
 
   testWidgets('salvar sem consentimento é bloqueado e não entrega perfil', (
     tester,
   ) async {
-    final results = <UserProfile?>[];
-    await pumpScreen(tester, onFinish: results.add);
+    final results = <SetupResult>[];
+    await pumpScreen(
+      tester,
+      onFinish: (profile, contacts) =>
+          results.add(SetupResult(profile, contacts)),
+    );
 
     await tester.enterText(find.byType(TextFormField).first, 'Maria');
     await tester.tap(buttonWithLabel('Salvar e começar'));
@@ -86,8 +116,12 @@ void main() {
   });
 
   testWidgets('validação impede salvar com peso fora da faixa', (tester) async {
-    final results = <UserProfile?>[];
-    await pumpScreen(tester, onFinish: results.add);
+    final results = <SetupResult>[];
+    await pumpScreen(
+      tester,
+      onFinish: (profile, contacts) =>
+          results.add(SetupResult(profile, contacts)),
+    );
 
     await tester.enterText(find.byType(TextFormField).first, 'Maria');
     await tester.enterText(
@@ -107,8 +141,12 @@ void main() {
   testWidgets('salvar entrega o perfil preenchido com consentimento', (
     tester,
   ) async {
-    final results = <UserProfile?>[];
-    await pumpScreen(tester, onFinish: results.add);
+    final results = <SetupResult>[];
+    await pumpScreen(
+      tester,
+      onFinish: (profile, contacts) =>
+          results.add(SetupResult(profile, contacts)),
+    );
 
     await tester.enterText(find.byType(TextFormField).first, 'Maria Silva');
     await tester.enterText(
@@ -125,12 +163,105 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(results, hasLength(1));
-    final profile = results.single!;
+    final profile = results.single.profile!;
     expect(profile.nome, 'Maria Silva');
     // parseNumber aceita vírgula como separador decimal.
     expect(profile.peso, 70.5);
     expect(profile.altura, 1.70);
     expect(profile.consentAt, isNotNull);
     expect(profile.createdAt, isNotEmpty);
+    // Nenhum contato foi cadastrado — a lista entregue é vazia.
+    expect(results.single.contacts, isEmpty);
+  });
+
+  testWidgets('pede contatos de emergência e entrega os cadastrados', (
+    tester,
+  ) async {
+    final results = <SetupResult>[];
+    await pumpScreen(
+      tester,
+      onFinish: (profile, contacts) =>
+          results.add(SetupResult(profile, contacts)),
+    );
+
+    // O convite pede o cadastro explicitamente…
+    expect(find.textContaining('Quem deve ser avisado'), findsOneWidget);
+
+    // …e o dialog reutilizado da aba Perfil cadastra o contato.
+    await tester.tap(find.text('Adicionar contato'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adicionar contato'), findsExactly(2)); // botão + título
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nome *'),
+      'João Silva',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Parentesco'),
+      'Filho',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Telefone *'),
+      '11912345678',
+    );
+    await tester.tap(buttonWithLabel('Adicionar'));
+    await tester.pumpAndSettle();
+
+    // Contato visível na lista do convite.
+    expect(find.text('João Silva'), findsOneWidget);
+    expect(find.textContaining('Filho'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).first, 'Maria Silva');
+    await tester.tap(find.textContaining('Autorizo o tratamento'));
+    await tester.pumpAndSettle();
+    await tester.tap(buttonWithLabel('Salvar e começar'));
+    await tester.pumpAndSettle();
+
+    expect(results, hasLength(1));
+    expect(results.single.profile?.nome, 'Maria Silva');
+    final contact = results.single.contacts.single;
+    expect(contact.nome, 'João Silva');
+    expect(contact.parentesco, 'Filho');
+    // O PhoneInputFormatter aplica a máscara brasileira.
+    expect(contact.telefone, '(11) 91234-5678');
+  });
+
+  testWidgets('contato pode ser removido antes de salvar', (tester) async {
+    final results = <SetupResult>[];
+    await pumpScreen(
+      tester,
+      onFinish: (profile, contacts) =>
+          results.add(SetupResult(profile, contacts)),
+    );
+
+    await tester.tap(find.text('Adicionar contato'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nome *'),
+      'João Silva',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Telefone *'),
+      '11912345678',
+    );
+    await tester.tap(buttonWithLabel('Adicionar'));
+    await tester.pumpAndSettle();
+    expect(find.text('João Silva'), findsOneWidget);
+
+    // Remoção volta ao estado vazio (mensagem do card).
+    await tester.tap(find.byTooltip('Remover'));
+    await tester.pumpAndSettle();
+    expect(find.text('João Silva'), findsNothing);
+    expect(find.textContaining('Nenhum contato cadastrado'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).first, 'Maria Silva');
+    await tester.tap(find.textContaining('Autorizo o tratamento'));
+    await tester.pumpAndSettle();
+    await tester.tap(buttonWithLabel('Salvar e começar'));
+    await tester.pumpAndSettle();
+
+    expect(results, hasLength(1));
+    expect(results.single.profile?.nome, 'Maria Silva');
+    expect(results.single.contacts, isEmpty);
   });
 }
