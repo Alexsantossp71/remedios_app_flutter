@@ -20,6 +20,14 @@ export 'ai/ai_sanitizers.dart';
 /// JSON e o orçamento de tokens ia tudo embora — ver doc da classe).
 const Map<String, dynamic> kReasoningLow = {'reasoning_effort': 'low'};
 
+/// Timeout POR MODELO no consultor de horários. Latência real medida no
+/// prompt completo (12/2026, glm-5.3-flash + reasoning low): 13 s, 22,7 s,
+/// 26,4 s — o timeout antigo de 25 s abortava a maioria das chamadas no
+/// modelo principal, caía no step-5 (que também beira 23 s) e acabava em
+/// "O modelo respondeu sem conteúdo válido". 45 s = mesmo teto do padrão;
+/// NÃO reduza abaixo disso sem remedir a latência ao vivo.
+const Duration kScheduleRequestTimeout = Duration(seconds: 45);
+
 /// Ferramentas de IA do PWA "Remédio na Hora" portadas para o Flutter via
 /// mesmo proxy (Cloudflare Worker). As funções são informativas: nenhum
 /// resultado altera dados do app por conta própria — a decisão é sempre do
@@ -129,8 +137,9 @@ class AiService {
     }
 
     // Tarefa de JSON curto: prioriza um modelo Flash rápido (igual ao
-    // PWA). Com `reasoning_effort: low` o Flash responde em ~8 s; o
-    // timeout cobre o fallback step-5 (~23 s) e sobra para o 3º modelo.
+    // PWA). Com `reasoning_effort: low` o Flash responde em 13-26 s no
+    // prompt real (medido 12/2026) — o timeout de 45 s cobre o pico e o
+    // fallback step-5 (~23 s); ver doc de kScheduleRequestTimeout.
     final content = await _proxy.chatCompletion(
       messages: [
         {
@@ -141,7 +150,7 @@ class AiService {
       model: 'z-ai/glm-5.3-flash',
       maxTokens: 1100,
       temperature: 0.2,
-      requestTimeout: const Duration(seconds: 25),
+      requestTimeout: kScheduleRequestTimeout,
       maxModels: 3,
       extraBody: kReasoningLow,
     );

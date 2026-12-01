@@ -466,6 +466,17 @@ void main() {
       expect(advice.suggestions.first.changed, isFalse);
     });
 
+    test('kScheduleRequestTimeout cobre a latência real do Flash (>= 45 s)',
+        () async {
+      // Regressão 12/2026: com 25 s por modelo, o glm (13-26 s medidos no
+      // prompt real) abortava na maioria das chamadas e o consultor caía
+      // no fallback até morrer em "sem conteúdo válido".
+      expect(
+        kScheduleRequestTimeout.inSeconds,
+        greaterThanOrEqualTo(45),
+      );
+    });
+
     test('suggestConsultationQuestions devolve perguntas', () async {
       final service = serviceWith(
         FakeAiClient((request) async {
