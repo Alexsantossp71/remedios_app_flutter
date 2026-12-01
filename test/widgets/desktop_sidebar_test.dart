@@ -17,7 +17,8 @@ import 'package:remedios_app_flutter/services/database_service.dart';
 
 import '../database_setup.dart';
 
-/// Barra lateral do desktop (>= 900px): abas principais + seção "Registros".
+/// Barra lateral do desktop (>= 900px): abas principais e atalhos de
+/// Registros na mesma disposição (sem cabeçalhos de seção, sem chevron).
 /// Os Registros abrem DENTRO do shell (a lateral permanece visível, como
 /// nas abas) — inclusive pelo card "Meus cadastros" do Perfil. No mobile
 /// seguem como rota de página inteira.
@@ -87,16 +88,16 @@ void main() {
   }
 
   testWidgets(
-    'barra lateral mostra abas + seção Registros com os 5 atalhos',
+    'barra lateral mostra as abas e os 5 atalhos de registros',
     (tester) async {
       await pumpShellWide(tester);
 
       // Sem rail — foi substituído pela barra lateral.
       expect(find.byType(NavigationRail), findsNothing);
 
-      // Seções.
-      expect(find.text('NAVEGAÇÃO'), findsOneWidget);
-      expect(find.text('REGISTROS'), findsOneWidget);
+      // Sem cabeçalhos de seção (removidos por pedido do usuário).
+      expect(find.text('NAVEGAÇÃO'), findsNothing);
+      expect(find.text('REGISTROS'), findsNothing);
 
       // Abas principais + Perfil fixado no rodapé da lateral.
       expect(find.text('Hoje'), findsOneWidget);
@@ -110,6 +111,9 @@ void main() {
       expect(find.text('Resultados de laboratório'), findsOneWidget);
       expect(find.text('Planos e convênios'), findsOneWidget);
       expect(find.text('Progresso'), findsOneWidget);
+
+      // Nenhum item tem chevron (">") ao lado.
+      expect(find.byIcon(Icons.chevron_right), findsNothing);
     },
   );
 
@@ -132,7 +136,6 @@ void main() {
     );
 
     // Barra lateral continua na tela — mesmo comportamento das abas.
-    expect(find.text('REGISTROS'), findsOneWidget);
     expect(find.text('Planos e convênios'), findsOneWidget);
 
     // Não é rota empurrada: nada de botão de voltar.
@@ -156,7 +159,6 @@ void main() {
     await pump(tester);
     expect(find.byType(TreatmentsScreen), findsOneWidget);
     expect(find.text('Seus médicos'), findsNothing);
-    expect(find.text('REGISTROS'), findsOneWidget);
   });
 
   testWidgets('atalho Progresso abre a tela de progresso', (tester) async {
@@ -171,7 +173,7 @@ void main() {
       findsOneWidget,
     );
     // Padrão desktop: a lateral segue na tela com o registro aberto.
-    expect(find.text('REGISTROS'), findsOneWidget);
+    expect(find.text('Médicos'), findsOneWidget);
   });
 
   testWidgets('card "Meus cadastros" do Perfil também abre dentro do shell', (
@@ -206,7 +208,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('REGISTROS'), findsOneWidget);
+    expect(find.text('Planos e convênios'), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
   });
 

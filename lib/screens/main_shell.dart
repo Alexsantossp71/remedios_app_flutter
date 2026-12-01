@@ -20,12 +20,13 @@ import 'treatments_screen.dart';
 /// FAB central que abre o menu de cadastro com TODAS as funcionalidades —
 /// Medicamento, Consulta, Exame, Laudo, Plano de saúde e Médico —, cada uma
 /// perguntando manual × foto quando existe leitura por IA. Em telas largas
-/// (>= 900px) a navegação vira uma barra lateral: abas principais + seção
-/// "Registros" (Médicos, Exames, Resultados de laboratório, Planos e
-/// convênios, Progresso). Os Registros abrem DENTRO do shell — a lateral
-/// permanece visível como nas abas — e esse é o padrão de toda a versão
-/// desktop: o card "Meus cadastros" do Perfil abre pelo mesmo caminho
-/// (MainShellScope). No mobile as telas seguem como rota de página inteira.
+/// (>= 900px) a navegação vira uma barra lateral com abas principais e
+/// atalhos de Registros (Médicos, Exames, Resultados de laboratório, Planos
+/// e convênios, Progresso) na mesma disposição, sem cabeçalhos de seção.
+/// Os Registros abrem DENTRO do shell — a lateral permanece visível como
+/// nas abas — e esse é o padrão de toda a versão desktop: o card "Meus
+/// cadastros" do Perfil abre pelo mesmo caminho (MainShellScope). No mobile
+/// as telas seguem como rota de página inteira.
 class MainShell extends StatefulWidget {
   const MainShell({super.key});
 
@@ -305,10 +306,10 @@ class _MainShellState extends State<MainShell>
     );
   }
 
-  /// Barra lateral do desktop: CTA de cadastro, abas principais (seleção
-  /// em pill) e a seção "Registros" com os mesmos atalhos do card "Meus
-  /// cadastros" do Perfil — abrem DENTRO do shell (lateral permanece),
-  /// no mesmo idioma das abas.
+  /// Barra lateral do desktop: CTA de cadastro e todos os itens (abas
+  /// principais e atalhos de Registros) na MESMA disposição — sem
+  /// cabeçalhos de seção e sem chevron. Registros abrem DENTRO do shell
+  /// (lateral permanece), no mesmo idioma visual das abas.
   ///
   /// Semântica: cada item de ABA é role=tab (mesmo contrato acessível do
   /// NavigationRail que este widget substituiu — o E2E navega por
@@ -338,7 +339,6 @@ class _MainShellState extends State<MainShell>
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                 children: [
-                  const _SidebarHeader('Navegação'),
                   for (var i = 0; i < 3; i++)
                     _SidebarNavItem(
                       icon: _destinations[i].icon,
@@ -348,13 +348,16 @@ class _MainShellState extends State<MainShell>
                           _openRegistryPage == null && _selectedIndex == i,
                       onTap: () => _switchTab(i),
                     ),
-                  const _SidebarHeader('Registros'),
+                  // Respiro entre o grupo de abas e os atalhos de
+                  // Registros — sem virar cabeçalho de seção.
+                  const SizedBox(height: 8),
                   for (final page in RegistryPage.values)
-                    _SidebarLinkItem(
+                    _SidebarNavItem(
                       icon: page.icon,
                       label: page.label,
                       selected: _openRegistryPage == page,
                       onTap: () => _openRegistry(page),
+                      buttonSemantics: true,
                     ),
                 ],
               ),
@@ -484,50 +487,31 @@ class _NavItem extends StatelessWidget {
   }
 }
 
-/// Cabeçalho de seção da barra lateral ("Navegação", "Registros").
-class _SidebarHeader extends StatelessWidget {
-  const _SidebarHeader(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
-      child: Text(
-        title.toUpperCase(),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.labelSmall?.copyWith(
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.8,
-          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
-        ),
-      ),
-    );
-  }
-}
-
-/// Item de ABA da barra lateral: seleção em pill (mesmo idioma visual da
-/// barra inferior do mobile) e role=tab — mesmo contrato de acessibilidade
-/// do NavigationRail que este widget substituiu (o E2E navega por
-/// getByRole('tab')).
+/// Item da barra lateral: MESMA disposição para abas e atalhos de
+/// Registros — seleção em pill (mesmo idioma visual da barra inferior do
+/// mobile), sem chevron e sem cabeçalho de seção. Semântica: abas usam
+/// role=tab (contrato do E2E, que navega por getByRole('tab')); atalhos
+/// de Registros usam button=true (a enum SemanticsRole não tem "button").
 class _SidebarNavItem extends StatelessWidget {
   const _SidebarNavItem({
     required this.icon,
-    required this.selectedIcon,
     required this.label,
     required this.selected,
     required this.onTap,
+    this.selectedIcon,
+    this.buttonSemantics = false,
   });
 
   final IconData icon;
-  final IconData selectedIcon;
+
+  /// Ícone quando selecionado; ausente => usa [icon] sempre.
+  final IconData? selectedIcon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
+
+  /// true nos atalhos de Registros: Semantics(button) em vez de role=tab.
+  final bool buttonSemantics;
 
   @override
   Widget build(BuildContext context) {
@@ -541,7 +525,8 @@ class _SidebarNavItem extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: MergeSemantics(
         child: Semantics(
-          role: SemanticsRole.tab,
+          role: buttonSemantics ? null : SemanticsRole.tab,
+          button: buttonSemantics,
           selected: selected,
           label: label,
           child: Material(
@@ -560,7 +545,7 @@ class _SidebarNavItem extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(
-                      selected ? selectedIcon : icon,
+                      selected ? (selectedIcon ?? icon) : icon,
                       size: 20,
                       color: contentColor,
                     ),
@@ -578,81 +563,6 @@ class _SidebarNavItem extends StatelessWidget {
                     ),
                   ],
                 ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Item de ATALHO da barra lateral ("Registros"): abre a tela DENTRO do
-/// shell, com a lateral permanecendo visível. Selecionado vira a mesma
-/// pill das abas — o chevron só aparece quando é um caminho a seguir.
-class _SidebarLinkItem extends StatelessWidget {
-  const _SidebarLinkItem({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.selected = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final contentColor = selected
-        ? theme.colorScheme.onSecondaryContainer
-        : theme.colorScheme.onSurface;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: label,
-        child: Material(
-          color: selected
-              ? theme.colorScheme.secondaryContainer
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: [
-                  Icon(
-                    icon,
-                    size: 20,
-                    color: selected
-                        ? theme.colorScheme.onSecondaryContainer
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      label,
-                      maxLines: 2,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        height: 1.2,
-                        fontWeight: FontWeight.w600,
-                        color: contentColor,
-                      ),
-                    ),
-                  ),
-                  if (!selected)
-                    Icon(
-                      Icons.chevron_right,
-                      size: 18,
-                      color: theme.colorScheme.outline,
-                    ),
-                ],
               ),
             ),
           ),
