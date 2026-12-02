@@ -98,7 +98,28 @@ async function callProvider(
     body: JSON.stringify(requestBody),
     signal: AbortSignal.timeout(options.timeoutMs),
   });
-  if (!response.ok) throw new Error(`http_${response.status}`);
+  if (!response.ok) {
+    const rawError = await response.text();
+    let detail = '';
+    try {
+      const parsed: unknown = JSON.parse(rawError);
+      if (isRecord(parsed) && isRecord(parsed.error)) {
+        const providerError = parsed.error;
+        const code = typeof providerError.code === 'string' ? providerError.code : '';
+        const type = typeof providerError.type === 'string' ? providerError.type : '';
+        const message = typeof providerError.message === 'string' ? providerError.message : '';
+        detail = [code, type, message].filter(Boolean).join(':');
+      }
+    } catch {
+      // Never include an arbitrary upstream response body in logs or API output.
+    }
+    const safeDetail = detail
+      .replace(/https?:\\/\\/[^\\s]+/gi, '[url]')
+      .replace(/(?:sk|pk)_[A-Za-z0-9_-]{8,}/g, '[redacted]')
+      .replace(/[^a-zA-Z0-9_ .,:;()/-]/g, '')
+      .slice(0, 160);
+    throw new Error(`http_${response.status}${safeDetail ? `:${safeDetail}` : ''}`);
+  }
   const payload: unknown = await response.json();
   if (!isRecord(payload) || !Array.isArray(payload.choices)) throw new Error('invalid_response');
   const first = payload.choices[0];
