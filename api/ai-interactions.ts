@@ -114,7 +114,7 @@ async function callProvider(
       // Never include an arbitrary upstream response body in logs or API output.
     }
     const safeDetail = detail
-      .replace(/https?:\\/\\/[^\\s]+/gi, '[url]')
+      .replace(/https?:\/\/\S+/gi, '[url]')
       .replace(/(?:sk|pk)_[A-Za-z0-9_-]{8,}/g, '[redacted]')
       .replace(/[^a-zA-Z0-9_ .,:;()/-]/g, '')
       .slice(0, 160);
