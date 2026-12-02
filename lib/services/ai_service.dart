@@ -66,26 +66,13 @@ class AiService {
       );
     }
 
-    final medicationLines = <String>[];
-    for (var index = 0; index < list.length; index++) {
-      final dosage = list[index].dosage.isEmpty
-          ? ''
-          : ' — ${list[index].dosage}';
-      medicationLines.add('${index + 1}. ${list[index].name}$dosage');
-    }
-
-    final content = await _proxy.chatCompletion(
-      messages: [
-        {
-          'role': 'user',
-          'content':
-              '$interactionsPrompt\n\nMedicamentos em uso:\n${medicationLines.join('\n')}',
-        },
-      ],
-      model: AiProxyClient.defaultTextModel,
-      maxTokens: 1800,
-      temperature: 0.1,
-      extraBody: kReasoningLow,
+    final content = await _proxy.interactionsCompletion(
+      list
+          .map((item) => <String, String>{
+                'name': item.name,
+                'dosage': item.dosage,
+              })
+          .toList(),
     );
 
     return sanitizeInteractionReport(aiExtractJson(content));

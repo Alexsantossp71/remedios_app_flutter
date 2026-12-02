@@ -4,13 +4,13 @@ info:
   version: 1.0.0
   summary: Contrato HTTP das funções serverless implantadas no Vercel.
   description: |
-    Este contrato descreve os quatro endpoints serverless (`api/`) usados
+    Este contrato descreve os endpoints serverless (`api/`) usados
     pelo aplicativo Flutter Remédio na Hora:
 
       - `GET  /api/ping`         — sonda de runtime (CI/CD).
       - `POST /api/read-card`    — OCR de carteirinha de plano de saúde.
       - `POST /api/read-receita` — OCR de receituário médico.
-      - `GET  /api/places`       — autocomplete de endereços (OpenStreetMap).
+      - `GET  /api/places`       — autocomplete de endereços (OpenStreetMap).\n      - `POST /api/ai-interactions` — checagem de interações (Pollinations + NVIDIA).
 
     Cada função roda no runtime Node.js do Vercel com assinatura
     `(req, res) -> void` (não `Request -> Response`): o launcher Express
@@ -41,7 +41,8 @@ tags:
     description: Leitura assistida de documentos por OCR local (Tesseract.js).
   - name: places
     description: Autocomplete de endereços via proxy OpenStreetMap.
-
+  - name: ai
+    description: Recursos informativos de inteligência artificial.\n
 # ============================================================
 # Security: nenhum esquema de autenticação. O rate limiting é por IP
 # (X-Forwarded-For) e implementado em código; não há header de auth.
@@ -179,6 +180,57 @@ paths:
   # ============================================================
   # /api/places
   # ============================================================
+  /api/ai-interactions:
+    post:
+      tags: [ai]
+      operationId: analyzeMedicationInteractions
+      summary: Checagem preliminar de interações medicamentosas.
+      description: |
+        Chama Pollinations como provedor primário e NVIDIA como fallback.
+        As chaves ficam exclusivamente nas Environment Variables da Vercel.
+        Requer X-App-Token. Limite best-effort de 30 chamadas por dia e IP.
+        A análise é informativa e não substitui avaliação profissional.
+      parameters:
+        - name: X-App-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [medications]
+              properties:
+                medications:
+                  type: array
+                  minItems: 2
+                  maxItems: 30
+                  items:
+                    type: object
+                    required: [name, dosage]
+                    properties:
+                      name: { type: string, maxLength: 120 }
+                      dosage: { type: string, maxLength: 80 }
+      responses:
+        '200':
+          description: Resultado JSON textual do modelo.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [content, provider]
+                properties:
+                  content: { type: string }
+                  provider: { type: string, enum: [pollinations, nvidia] }
+        '400': { description: Solicitação ou lista de medicamentos inválida. }
+        '401': { description: Aplicativo não autorizado. }
+        '429': { description: Limite de chamadas atingido. }
+        '502': { description: Provedores indisponíveis. }
+        '503': { description: Nenhuma chave de provedor configurada. }
+
   /api/places:
     get:
       tags: [places]

@@ -7,5 +7,10 @@
       "source": "/(.*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/ai-interactions.ts": {
+      "maxDuration": 60
+    }
+  }
 }
