@@ -34,8 +34,11 @@ flutter build web --release
 Consulte [TESTING.md](TESTING.md) para testes locais, CI e validações em aparelhos.
 
 ## Deploy
-O workflow de deploy existente publica o app web no Vercel quando configurado
-com os secrets necessários no repositório.
+O deploy de produção é disparado por um novo commit na branch padrão `master`,
+quando a integração Git do projeto Vercel está conectada a este repositório.
+A compilação usa `flutter build web --release` e publica `build/web`.
+As variáveis de ambiente da API devem ser cadastradas no projeto Vercel em
+**Settings → Environment Variables** e aplicadas em uma nova implantação.
 
 ## Licença
 MIT.
