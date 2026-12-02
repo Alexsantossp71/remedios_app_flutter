@@ -125,7 +125,7 @@ class AiProxyClient {
   /// Checagem de interações pela API serverless da Vercel (sem Cloudflare).
   Future<String> interactionsCompletion(
     List<Map<String, String>> medications, {
-    Duration requestTimeout = defaultRequestTimeout,
+    Duration requestTimeout = const Duration(seconds: 55),
   }) async {
     try {
       final response = await _client
