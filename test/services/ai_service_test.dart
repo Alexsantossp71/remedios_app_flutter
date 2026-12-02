@@ -380,7 +380,7 @@ void main() {
       final service = serviceWith(
         FakeAiClient((request) async {
           expect(request.url.path, '/api/ai-interactions');
-          expect(request.headers['x-app-token'], 'remedios-na-hora-app-v1');
+          expect(\n            request.headers.entries.any(\n              (entry) => entry.key.toLowerCase() == 'x-app-token' &&\n                  entry.value == 'remedios-na-hora-app-v1',\n            ),\n            isTrue,\n          );
           final body = jsonDecode(request.body) as Map<String, dynamic>;
           final medications = body['medications'] as List<dynamic>;
           expect(medications.length, 2);
