@@ -122,6 +122,52 @@ class AiProxyClient {
     return headers;
   }
 
+  /// Checagem de interações pela API serverless da Vercel (sem Cloudflare).
+  Future<String> interactionsCompletion(
+    List<Map<String, String>> medications, {
+    Duration requestTimeout = defaultRequestTimeout,
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            Uri.parse('https://remedios-app-flutter.vercel.app/api/ai-interactions'),
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              appTokenHeader: appToken,
+            },
+            body: jsonEncode({'medications': medications}),
+          )
+          .timeout(requestTimeout);
+      if (response.statusCode != 200) {
+        final detail = readServiceError(response.body);
+        final message = switch (response.statusCode) {
+          401 => 'A solicitação do aplicativo não foi autorizada.',
+          429 => 'Limite de análises atingido. Aguarde e tente novamente.',
+          503 => 'O serviço de IA ainda não está configurado no servidor.',
+          502 => 'Os provedores de IA estão temporariamente indisponíveis.',
+          _ => detail.isNotEmpty ? detail : 'A checagem de interações falhou (HTTP ${response.statusCode}).',
+        };
+        throw AiException(message, status: response.statusCode);
+      }
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic> || decoded['content'] is! String) {
+        throw AiException('O serviço de IA retornou uma resposta inválida.');
+      }
+      final content = (decoded['content'] as String).trim();
+      if (content.isEmpty) throw AiException('O modelo respondeu sem conteúdo válido. Tente novamente.');
+      return content;
+    } on TimeoutException {
+      throw AiException('A análise demorou mais de ${requestTimeout.inSeconds} segundos. Tente novamente.');
+    } on AiException {
+      rethrow;
+    } on FormatException {
+      throw AiException('O serviço de IA retornou uma resposta inválida.');
+    } catch (_) {
+      throw AiException('Não foi possível conectar ao serviço de IA da Vercel. Verifique a conexão e tente novamente.');
+    }
+  }
+
   /// Mensagens no formato OpenAI; [content] pode ser String ou lista de
   /// partes `{'type': 'text'|'image_url', ...}` (igual ao PWA).
   ///
