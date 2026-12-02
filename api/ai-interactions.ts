@@ -89,6 +89,7 @@ async function callProvider(
   options: ProviderOptions,
   provider: 'pollinations' | 'nvidia',
   requestId: string,
+  medicationCount: number,
 ): Promise<string> {
   const requestBody: Record<string, unknown> = {
     model,
@@ -102,7 +103,7 @@ async function callProvider(
   if (options.reasoningEffort) requestBody.reasoning_effort = options.reasoningEffort;
 
   const startedAt = Date.now();
-  logEvent('provider_request_started', { requestId, provider, model, timeoutMs: options.timeoutMs, medicationCount: messages.length - 1 });
+  logEvent('provider_request_started', { requestId, provider, model, timeoutMs: options.timeoutMs, medicationCount });
   const response = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -186,6 +187,7 @@ export default async function handler(req: RequestLike, res: ResponseLike): Prom
         { timeoutMs: 18_000 },
         'pollinations',
         requestId,
+        medications.length,
       );
       logEvent('request_succeeded', { requestId, provider: 'pollinations', durationMs: Date.now() - requestStartedAt });
       sendJson(res, 200, { content, provider: 'pollinations', requestId });
