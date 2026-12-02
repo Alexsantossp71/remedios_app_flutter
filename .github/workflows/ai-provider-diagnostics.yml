@@ -1,4 +1,5 @@
 name: AI provider live diagnostics
+# Diagnostic branch only; never merged to production.
 
 on:
   push:
