@@ -208,6 +208,7 @@ export default async function handler(req: RequestLike, res: ResponseLike): Prom
         { timeoutMs: 32_000, reasoningEffort: 'low' },
         'nvidia',
         requestId,
+        medications.length,
       );
       logEvent('request_succeeded', { requestId, provider: 'nvidia', durationMs: Date.now() - requestStartedAt });
       sendJson(res, 200, { content, provider: 'nvidia', requestId });
