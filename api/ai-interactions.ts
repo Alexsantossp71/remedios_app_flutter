@@ -77,7 +77,7 @@ async function callProvider(url: string, key: string, model: string, messages: u
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ model, messages, temperature: 0.1, max_tokens: 1800, stream: false, reasoning_effort: 'low' }),
-    signal: AbortSignal.timeout(45_000),
+    signal: AbortSignal.timeout(22_000),
   });
   if (!response.ok) throw new Error(`upstream_http_${response.status}`);
   const payload: unknown = await response.json();
