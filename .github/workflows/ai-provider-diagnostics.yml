@@ -70,8 +70,8 @@ jobs:
           };
           (async () => {
             for (const t of tests) {
-              if (!t.key) {
-                console.log(JSON.stringify({provider:t.name, model:t.model, result:'NOT_CONFIGURED'}));
+              if (!t.key || t.key === '[SENSITIVE]') {
+                console.log(JSON.stringify({provider:t.name, model:t.model, result:!t.key?'NOT_CONFIGURED':'SENSITIVE_NOT_RETRIEVABLE'}));
                 continue;
               }
               const controller = new AbortController();
