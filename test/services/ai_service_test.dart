@@ -376,24 +376,27 @@ void main() {
       );
     });
 
-    test('analyzeInteractions sanitiza a resposta do modelo', () async {
+    test('analyzeInteractions usa a API da Vercel e sanitiza a resposta', () async {
       final service = serviceWith(
         FakeAiClient((request) async {
+          expect(request.url.path, '/api/ai-interactions');
+          expect(request.headers['x-app-token'], 'remedios-na-hora-app-v1');
           final body = jsonDecode(request.body) as Map<String, dynamic>;
-          expect(body['max_tokens'], 1800);
-          // Regressão 12/2026: sem reasoning_effort=low o glm gasta TODO o
-          // orçamento raciocinando (1799 tokens) e devolve content vazio.
-          expect(body['reasoning_effort'], 'low');
-          expect(
-            (body['messages'][0]['content'] as String),
-            contains('1. Losartana — 50 mg'),
-          );
-          return chat(
-            '```json\n{"summary":"Uma atenção.",'
-            '"interactions":[{"severity":"alta","medications":'
-            '["losartana","ibuprofeno"],"description":"Risco de pressão '
-            'descontrolada.","recommendation":"Confirme com o médico."}],'
-            '"duplicates":[],"sources":[]}\n```',
+          final medications = body['medications'] as List<dynamic>;
+          expect(medications.length, 2);
+          expect(medications[0]['name'], 'Losartana');
+          expect(medications[0]['dosage'], '50 mg');
+          return http.Response(
+            jsonEncode({
+              'content': ' ```json\\n{"summary":"Uma atenção.",'
+                  '"interactions":[{"severity":"alta","medications":'
+                  '["losartana","ibuprofeno"],"description":"Risco de pressão '
+                  'descontrolada.","recommendation":"Confirme com o médico."}],'
+                  '"duplicates":[],"sources":[]}\\n``` ',
+              'provider': 'pollinations',
+            }),
+            200,
+            headers: {'content-type': 'application/json'},
           );
         }),
       );
