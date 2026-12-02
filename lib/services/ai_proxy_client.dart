@@ -145,7 +145,7 @@ class AiProxyClient {
           401 => 'A solicitação do aplicativo não foi autorizada.',
           429 => 'Limite de análises atingido. Aguarde e tente novamente.',
           503 => 'O serviço de IA ainda não está configurado no servidor.',
-          502 => 'Os provedores de IA estão temporariamente indisponíveis.',
+          502 => _providerFailureMessage(response.body),
           _ => detail.isNotEmpty ? detail : 'A checagem de interações falhou (HTTP ${response.statusCode}).',
         };
         throw AiException(message, status: response.statusCode);
@@ -166,6 +166,21 @@ class AiProxyClient {
     } catch (_) {
       throw AiException('Não foi possível conectar ao serviço de IA da Vercel. Verifique a conexão e tente novamente.');
     }
+  }
+
+  String _providerFailureMessage(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) {
+        final providers = decoded['providers'];
+        if (providers is Map<String, dynamic>) {
+          final pollinations = providers['pollinations']?.toString() ?? 'unknown';
+          final nvidia = providers['nvidia']?.toString() ?? 'unknown';
+          return 'Falha nos provedores (Pollinations: $pollinations; NVIDIA: $nvidia).';
+        }
+      }
+    } catch (_) {}
+    return 'Os provedores de IA estão temporariamente indisponíveis.';
   }
 
   /// Mensagens no formato OpenAI; [content] pode ser String ou lista de

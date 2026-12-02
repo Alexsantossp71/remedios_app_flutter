@@ -79,7 +79,7 @@ async function callProvider(url: string, key: string, model: string, messages: u
     body: JSON.stringify({ model, messages, temperature: 0.1, max_tokens: 1800, stream: false, reasoning_effort: 'low' }),
     signal: AbortSignal.timeout(22_000),
   });
-  if (!response.ok) throw new Error(`upstream_http_${response.status}`);
+  if (!response.ok) throw new Error(`http_${response.status}`);
   const payload: unknown = await response.json();
   if (!isRecord(payload) || !Array.isArray(payload.choices)) throw new Error('invalid_response');
   const first = payload.choices[0];
@@ -108,6 +108,7 @@ export default async function handler(req: RequestLike, res: ResponseLike): Prom
   const pollinationsKey = process.env.POLLINATIONS_API_KEY;
   const nvidiaKey = process.env.NVIDIA_API_KEY;
 
+  const providerErrors: Record<string, string> = {};
   if (pollinationsKey) {
     try {
       const content = await callProvider(
@@ -119,7 +120,9 @@ export default async function handler(req: RequestLike, res: ResponseLike): Prom
       sendJson(res, 200, { content, provider: 'pollinations' });
       return;
     } catch (error) {
-      console.warn('[ai-interactions] Pollinations indisponível; acionando fallback');
+      const code = error instanceof Error ? error.message : 'unknown_error';
+      providerErrors.pollinations = code.slice(0, 80);
+      console.error('[ai-interactions] Pollinations falhou:', code);
     }
   }
   if (nvidiaKey) {
@@ -133,12 +136,17 @@ export default async function handler(req: RequestLike, res: ResponseLike): Prom
       sendJson(res, 200, { content, provider: 'nvidia' });
       return;
     } catch (error) {
-      console.error('[ai-interactions] fallback NVIDIA indisponível');
+      const code = error instanceof Error ? error.message : 'unknown_error';
+      providerErrors.nvidia = code.slice(0, 80);
+      console.error('[ai-interactions] NVIDIA falhou:', code);
     }
   }
   if (!pollinationsKey && !nvidiaKey) {
     sendJson(res, 503, { error: 'ai_provider_not_configured' });
     return;
   }
-  sendJson(res, 502, { error: 'ai_providers_unavailable' });
+  sendJson(res, 502, { error: 'ai_providers_unavailable', providers: {
+    pollinations: pollinationsKey ? (providerErrors.pollinations || 'not_attempted') : 'not_configured',
+    nvidia: nvidiaKey ? (providerErrors.nvidia || 'not_attempted') : 'not_configured',
+  } });
 }
