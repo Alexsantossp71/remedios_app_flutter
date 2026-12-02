@@ -1,0 +1,1 @@
+Temporary provider diagnostic helper. This file and its workflow are isolated on diagnostics/ai-providers-live and are not part of production.
