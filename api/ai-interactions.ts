@@ -1,11 +1,49 @@
-import {
-  clientIp, createRateLimiter, parseBody, requireAppToken, sendJson,
-  type NodeRequestLike, type NodeResponseLike,
-} from '../server/ocr-runtime.ts';
-
 export const config = { runtime: 'nodejs' };
 
-const limiter = createRateLimiter(30);
+interface RequestLike {
+  method?: string;
+  headers?: Record<string, string | string[] | undefined>;
+  body?: unknown;
+}
+interface ResponseLike {
+  status(code: number): ResponseLike;
+  json(body: unknown): unknown;
+}
+function sendJson(res: ResponseLike, status: number, body: unknown): void {
+  res.status(status).json(body);
+}
+function parseBody(req: RequestLike): unknown {
+  if (typeof req.body !== 'string') return req.body;
+  try { return JSON.parse(req.body); } catch { return null; }
+}
+function requireAppToken(req: RequestLike, res: ResponseLike): boolean {
+  const received = req.headers?.['x-app-token'];
+  const value = Array.isArray(received) ? received[0] : received;
+  if (value !== 'remedios-na-hora-app-v1') {
+    sendJson(res, 401, { error: 'unauthorized_app' });
+    return false;
+  }
+  return true;
+}
+const hits = new Map<string, { day: string; count: number }>();
+function isLimited(ip: string): boolean {
+  const day = new Date().toISOString().slice(0, 10);
+  const entry = hits.get(ip);
+  if (!entry || entry.day !== day) {
+    hits.set(ip, { day, count: 0 });
+    return false;
+  }
+  return entry.count >= 30;
+}
+function registerHit(ip: string): void {
+  const entry = hits.get(ip);
+  if (entry) entry.count += 1;
+}
+function clientIp(req: RequestLike): string {
+  const forwarded = req.headers?.['x-forwarded-for'];
+  const value = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+  return value?.split(',')[0]?.trim() || 'unknown';
+}
 const MAX_MEDICATIONS = 30;
 const SYSTEM_PROMPT = [
   'Analise medicamentos para identificar possíveis duplicidades de princípio ativo e interações clinicamente reconhecidas.',
@@ -51,16 +89,16 @@ async function callProvider(url: string, key: string, model: string, messages: u
   return first.message.content.trim();
 }
 
-export default async function handler(req: NodeRequestLike, res: NodeResponseLike): Promise<void> {
+export default async function handler(req: RequestLike, res: ResponseLike): Promise<void> {
   if (req.method !== 'POST') { sendJson(res, 405, { error: 'method_not_allowed' }); return; }
   if (!requireAppToken(req, res)) return;
   const ip = clientIp(req);
-  if (limiter.isLimited(ip)) { sendJson(res, 429, { error: 'rate_limited' }); return; }
+  if (isLimited(ip)) { sendJson(res, 429, { error: 'rate_limited' }); return; }
   const body = parseBody(req);
   if (!isRecord(body)) { sendJson(res, 400, { error: 'invalid_request' }); return; }
   const medications = readMedications(body.medications);
   if (!medications) { sendJson(res, 400, { error: 'invalid_medications' }); return; }
-  limiter.register(ip);
+  registerHit(ip);
 
   const medicationText = medications.map((m, i) => `${i + 1}. ${m.name}${m.dosage ? ` — ${m.dosage}` : ''}`).join('\n');
   const messages = [
