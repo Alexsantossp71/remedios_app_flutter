@@ -38,3 +38,27 @@ for (const t of tests) {
     console.log(JSON.stringify({provider:t.name,model:t.model,elapsedMs:Date.now()-started,error:e?.name==='AbortError'?'timeout':redact(e?.message||e)}));
   } finally {clearTimeout(timer);}
 }
+
+const appStarted = Date.now();
+try {
+  const response = await fetch('https://remedios-app-flutter.vercel.app/api/ai-interactions', {
+    method:'POST',
+    headers:{'Content-Type':'application/json','X-App-Token':'remedios-na-hora-app-v1'},
+    body:JSON.stringify({medications:[{name:'losartana',dosage:'50 mg'},{name:'dipirona',dosage:'500 mg'}]}),
+    signal:AbortSignal.timeout(60000)
+  });
+  const raw = await response.text();
+  let payload; try { payload=JSON.parse(raw); } catch {}
+  const content = payload?.content;
+  console.log(JSON.stringify({
+    test:'production_endpoint_pollinations_then_nvidia',
+    httpStatus:response.status,
+    elapsedMs:Date.now()-appStarted,
+    provider:payload?.provider || null,
+    providerErrors:payload?.providers || null,
+    hasNonEmptyContent:typeof content==='string' && !!content.trim(),
+    contentExcerpt:typeof content==='string'?content.slice(0,1400):raw.slice(0,1400)
+  }));
+} catch(e) {
+  console.log(JSON.stringify({test:'production_endpoint_pollinations_then_nvidia',elapsedMs:Date.now()-appStarted,error:e?.name==='TimeoutError'?'timeout':String(e?.message||e)}));
+}
