@@ -72,12 +72,31 @@ function readMedications(value: unknown): Medication[] | null {
   }
   return result;
 }
-async function callProvider(url: string, key: string, model: string, messages: unknown[]): Promise<string> {
+
+type ProviderOptions = { timeoutMs: number; reasoningEffort?: 'low' };
+async function callProvider(
+  url: string,
+  key: string,
+  model: string,
+  messages: unknown[],
+  options: ProviderOptions,
+): Promise<string> {
+  const requestBody: Record<string, unknown> = {
+    model,
+    messages,
+    temperature: 0.1,
+    max_tokens: 1400,
+    stream: false,
+  };
+  // Pollinations rejects provider-specific reasoning parameters on some
+  // models. Send reasoning_effort only to NVIDIA, where it is supported.
+  if (options.reasoningEffort) requestBody.reasoning_effort = options.reasoningEffort;
+
   const response = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ model, messages, temperature: 0.1, max_tokens: 1800, stream: false, reasoning_effort: 'low' }),
-    signal: AbortSignal.timeout(22_000),
+    body: JSON.stringify(requestBody),
+    signal: AbortSignal.timeout(options.timeoutMs),
   });
   if (!response.ok) throw new Error(`http_${response.status}`);
   const payload: unknown = await response.json();
@@ -116,6 +135,7 @@ export default async function handler(req: RequestLike, res: ResponseLike): Prom
         pollinationsKey,
         process.env.POLLINATIONS_INTERACTIONS_MODEL || 'deepseek/deepseek-v4-flash',
         messages,
+        { timeoutMs: 18_000 },
       );
       sendJson(res, 200, { content, provider: 'pollinations' });
       return;
@@ -132,6 +152,7 @@ export default async function handler(req: RequestLike, res: ResponseLike): Prom
         nvidiaKey,
         process.env.NVIDIA_INTERACTIONS_MODEL || 'z-ai/glm-5.3-flash',
         messages,
+        { timeoutMs: 32_000, reasoningEffort: 'low' },
       );
       sendJson(res, 200, { content, provider: 'nvidia' });
       return;
