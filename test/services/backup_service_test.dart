@@ -10,6 +10,8 @@ import 'package:remedios_app_flutter/models/health_plan.dart';
 import 'package:remedios_app_flutter/models/treatment.dart';
 import 'package:remedios_app_flutter/models/user_profile.dart';
 import 'package:remedios_app_flutter/providers/user_profile_provider.dart';
+import 'package:remedios_app_flutter/services/ai/ai_models.dart';
+import 'package:remedios_app_flutter/services/ai_interaction_history_service.dart';
 import 'package:remedios_app_flutter/services/backup_service.dart';
 import 'package:remedios_app_flutter/services/consultation_storage_service.dart';
 import 'package:remedios_app_flutter/services/database_service.dart';
@@ -27,6 +29,7 @@ void main() {
   late HealthPlanStorageService healthPlanService;
   late UserProfileProvider profileProvider;
   late BackupService backupService;
+  late AiInteractionHistoryService historyService;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
@@ -42,6 +45,7 @@ void main() {
     healthPlanService = HealthPlanStorageService(dbService: dbService);
     profileProvider = UserProfileProvider(dbService: dbService);
     backupService = BackupService(dbService: dbService);
+    historyService = AiInteractionHistoryService(dbService: dbService);
   });
 
   Treatment buildTreatment({
@@ -159,6 +163,23 @@ void main() {
       'created_at': now,
       'updated_at': now,
     });
+
+    await historyService.saveCheck(
+      treatments: [buildTreatment()],
+      report: const AiInteractionReport(
+        summary: 'Uma combinação merece atenção.',
+        duplicates: [],
+        interactions: [
+          AiInteractionAlert(
+            severity: AiInteractionSeverity.moderada,
+            medications: ['Amoxicilina 500mg', 'Varfarina 5mg'],
+            description: 'Descrição de teste.',
+            recommendation: 'Recomendação de teste.',
+          ),
+        ],
+        sources: ['Bulas do ANVISA'],
+      ),
+    );
   }
 
   /// Limpa todas as tabelas (simula "perder o dispositivo").
@@ -208,6 +229,7 @@ void main() {
             'emergency_contacts',
             'exams',
             'lab_results',
+            'ai_interaction_reports',
           ]),
         );
         expect(tables['treatments'], hasLength(2));
@@ -219,6 +241,7 @@ void main() {
         expect(tables['emergency_contacts'], hasLength(1));
         expect(tables['exams'], hasLength(1));
         expect(tables['lab_results'], hasLength(1));
+        expect(tables['ai_interaction_reports'], hasLength(1));
       },
     );
 
@@ -242,6 +265,7 @@ void main() {
       expect(summary.exams, 1);
       expect(summary.labResults, 1);
       expect(summary.prescriptionRecords, 0);
+      expect(summary.interactionChecks, 1);
       final restoredDb = await dbService.database;
       expect(await restoredDb.query('exams'), hasLength(1));
       expect(await restoredDb.query('lab_results'), hasLength(1));
@@ -256,7 +280,8 @@ void main() {
       expect(
         summary.describe(),
         '2 tratamentos, 1 doses, 1 médicos, 1 consultas, 1 planos, perfil, '
-        '1 exames, 1 laudos, 1 contatos de emergência',
+        '1 exames, 1 laudos, 1 checagens de interações, '
+        '1 contatos de emergência',
       );
 
       // Tudo volta, incluindo a parte mais delicada: o semanal.
@@ -281,6 +306,17 @@ void main() {
       final plans = await healthPlanService.loadHealthPlans();
       expect(plans.single.cardNumber, '0011223344');
       expect(plans.single.specialties, ['Cardiologia', 'Clínica geral']);
+
+      // A checagem de interações volta com o relatório intacto.
+      final history = await historyService.loadHistory();
+      expect(history, hasLength(1));
+      expect(history.single.medications, ['Amoxicilina — 500mg']);
+      expect(history.single.report.interactions.single.severity,
+          AiInteractionSeverity.moderada);
+      expect(
+        history.single.report.interactions.single.medications,
+        ['Amoxicilina 500mg', 'Varfarina 5mg'],
+      );
 
       await profileProvider.initialize();
       expect(profileProvider.profile?.nome, 'Alex Silva');

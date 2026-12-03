@@ -33,7 +33,7 @@ class DatabaseService {
   // next to it (see DatabaseEncryptionService); the legacy file is preserved
   // untouched as the pre-migration original.
   static const String _databaseName = 'remedios_app.db';
-  static const int _databaseVersion = 11;
+  static const int _databaseVersion = 12;
 
   Database? _db;
 
@@ -450,6 +450,19 @@ class DatabaseService {
         updated_at TEXT NOT NULL
       )
     ''');
+
+    // 11. AI interaction checks history (resultado de cada checagem de
+    // interações, salvo automaticamente — snapshot dos medicamentos em uso
+    // no momento + relatório completo serializado em JSON).
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS ai_interaction_reports (
+        id TEXT PRIMARY KEY,
+        medications_json TEXT NOT NULL DEFAULT '[]',
+        report_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
   }
 
   Future<void> _onConfigure(Database db) async {
@@ -604,6 +617,20 @@ class DatabaseService {
         'CREATE INDEX IF NOT EXISTS idx_treatment_prescriptions_treatment '
         'ON treatment_prescriptions(treatment_id)',
       );
+    }
+    if (oldVersion < 12) {
+      // Version 12: histórico das checagens de interações da IA — cada
+      // checagem bem-sucedida grava uma linha (medicamentos em uso no
+      // momento + relatório completo em JSON) para consulta posterior.
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS ai_interaction_reports (
+          id TEXT PRIMARY KEY,
+          medications_json TEXT NOT NULL DEFAULT '[]',
+          report_json TEXT NOT NULL DEFAULT '{}',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )
+      ''');
     }
   }
 

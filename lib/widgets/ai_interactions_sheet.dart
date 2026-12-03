@@ -4,25 +4,44 @@ import 'package:provider/provider.dart';
 import '../core/design/app_tokens.dart';
 import '../core/design/brand_colors.dart';
 import '../providers/therapy_provider.dart';
+import '../services/ai_interaction_history_service.dart';
 import '../services/ai_service.dart';
 import '../widgets/ai_sheet_shell.dart';
 
 /// Relatório de interações e duplicidades — port do InteractionsModal do
 /// PWA: resumo, alertas por gravidade (vermelho/amarelo/teal) e fontes
 /// declaradas pelo modelo.
-Future<void> showAiInteractionsSheet(BuildContext context) async {
+///
+/// Toda checagem bem-sucedida é arquivada automaticamente
+/// ([AiInteractionHistoryService.saveCheck]) e pode ser revista na folha
+/// "Checagens salvas". O arquivo é melhor-effort: falha de gravação nunca
+/// derruba o resultado que a IA devolveu.
+Future<void> showAiInteractionsSheet(
+  BuildContext context, {
+  AiService? aiService,
+  AiInteractionHistoryService? historyService,
+}) async {
+  final history = historyService ?? AiInteractionHistoryService.instance;
   await showAiSheet<AiInteractionReport>(
     context: context,
     title: 'Checagem de interações',
     subtitle: 'Duplicidades e combinações que merecem atenção',
     icon: Icons.health_and_safety_outlined,
     loadingMessage: 'Analisando seus tratamentos…',
-    load: () {
+    load: () async {
       final treatments = context
           .read<TherapyProvider>()
           .activeTreatments
           .toList();
-      return AiService().analyzeInteractions(treatments);
+      final report = await (aiService ?? AiService()).analyzeInteractions(
+        treatments,
+      );
+      try {
+        await history.saveCheck(treatments: treatments, report: report);
+      } catch (_) {
+        // Salvar no histórico é complementar — a checagem já está na tela.
+      }
+      return report;
     },
     buildResult: (context, report) => AiInteractionReportView(report: report),
   );

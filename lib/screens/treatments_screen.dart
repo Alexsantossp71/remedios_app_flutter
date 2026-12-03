@@ -12,6 +12,7 @@ import '../core/design/record_card.dart';
 import '../core/design/stat_card.dart';
 import 'create_flows.dart';
 import '../widgets/ai_interactions_sheet.dart';
+import '../widgets/ai_interaction_history_sheet.dart';
 import '../widgets/ai_medication_guide_sheet.dart';
 import '../widgets/ai_schedule_advisor_sheet.dart';
 import '../widgets/app_snack_bar.dart';
@@ -135,6 +136,12 @@ class TreatmentsScreen extends StatelessWidget {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 10),
+                      QuickAction(
+                        icon: Icons.history_rounded,
+                        label: 'Checagens salvas',
+                        onTap: () => showAiInteractionHistorySheet(context),
                       ),
                       const SizedBox(height: 26),
                       const SectionHeader(title: 'Em uso'),

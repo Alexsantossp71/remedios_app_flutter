@@ -21,7 +21,7 @@ class BackupEnvelope {
 
   /// Versão do schema de dados incluído no backup. Acompanha a versão
   /// atual do banco; versões antigas continuam aceitas na restauração.
-  static const int maxSchemaVersion = 11;
+  static const int maxSchemaVersion = 12;
 
   final int formatVersion;
   final int schemaVersion;

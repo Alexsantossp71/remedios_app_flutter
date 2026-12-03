@@ -44,7 +44,33 @@ class AiInteractionAlert {
   final List<String> medications;
   final String description;
   final String recommendation;
+
+  Map<String, dynamic> toJson() => {
+    'severity': severity.name,
+    'medications': medications,
+    'description': description,
+    'recommendation': recommendation,
+  };
+
+  factory AiInteractionAlert.fromJson(Map<String, dynamic> json) {
+    return AiInteractionAlert(
+      severity: aiSeverityFromName(json['severity'] as String?),
+      medications: (json['medications'] as List<dynamic>? ?? const [])
+          .whereType<String>()
+          .toList(),
+      description: json['description'] as String? ?? '',
+      recommendation: json['recommendation'] as String? ?? '',
+    );
+  }
 }
+
+/// Converte o nome do enum gravado no histórico de volta para o valor;
+/// nomes desconhecidos (app antigo lendo dado novo) caem em baixa.
+AiInteractionSeverity aiSeverityFromName(String? name) =>
+    AiInteractionSeverity.values.firstWhere(
+      (severity) => severity.name == name,
+      orElse: () => AiInteractionSeverity.baixa,
+    );
 
 class AiDuplicateGroup {
   const AiDuplicateGroup({
@@ -56,6 +82,22 @@ class AiDuplicateGroup {
   final String activeIngredient;
   final List<String> medications;
   final String note;
+
+  Map<String, dynamic> toJson() => {
+    'activeIngredient': activeIngredient,
+    'medications': medications,
+    'note': note,
+  };
+
+  factory AiDuplicateGroup.fromJson(Map<String, dynamic> json) {
+    return AiDuplicateGroup(
+      activeIngredient: json['activeIngredient'] as String? ?? '',
+      medications: (json['medications'] as List<dynamic>? ?? const [])
+          .whereType<String>()
+          .toList(),
+      note: json['note'] as String? ?? '',
+    );
+  }
 }
 
 class AiInteractionReport {
@@ -73,6 +115,32 @@ class AiInteractionReport {
 
   bool get isEmpty =>
       summary.isEmpty && duplicates.isEmpty && interactions.isEmpty;
+
+  Map<String, dynamic> toJson() => {
+    'summary': summary,
+    'duplicates': duplicates.map((item) => item.toJson()).toList(),
+    'interactions': interactions.map((item) => item.toJson()).toList(),
+    'sources': sources,
+  };
+
+  factory AiInteractionReport.fromJson(Map<String, dynamic> json) {
+    return AiInteractionReport(
+      summary: json['summary'] as String? ?? '',
+      duplicates: (json['duplicates'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((item) => AiDuplicateGroup.fromJson(item.cast<String, dynamic>()))
+          .toList(),
+      interactions: (json['interactions'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map(
+            (item) => AiInteractionAlert.fromJson(item.cast<String, dynamic>()),
+          )
+          .toList(),
+      sources: (json['sources'] as List<dynamic>? ?? const [])
+          .whereType<String>()
+          .toList(),
+    );
+  }
 }
 
 enum AiInteractionSeverity { alta, moderada, baixa }

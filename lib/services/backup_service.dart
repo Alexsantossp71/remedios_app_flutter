@@ -49,10 +49,12 @@ class BackupService {
     'emergency_contacts',
     'exams',
     'lab_results',
+    'ai_interaction_reports',
   ];
 
   /// Ordem de EXCLUSÃO (filhos antes de pais).
   static const List<String> _deleteOrder = [
+    'ai_interaction_reports',
     'dose_events',
     'treatment_prescriptions',
     'consultations',
@@ -77,6 +79,7 @@ class BackupService {
     'emergency_contacts': ['id'],
     'exams': ['id'],
     'lab_results': ['id'],
+    'ai_interaction_reports': ['id'],
   };
 
   /// Nome de arquivo padrão do backup exportado.
@@ -166,6 +169,7 @@ class BackupService {
       exams: rowsByTable['exams']!.length,
       labResults: rowsByTable['lab_results']!.length,
       prescriptionRecords: rowsByTable['treatment_prescriptions']!.length,
+      interactionChecks: rowsByTable['ai_interaction_reports']!.length,
     );
   }
 }
@@ -183,6 +187,7 @@ class RestoreSummary {
     this.exams = 0,
     this.labResults = 0,
     this.prescriptionRecords = 0,
+    this.interactionChecks = 0,
   });
 
   final int treatments;
@@ -195,6 +200,9 @@ class RestoreSummary {
   final int exams;
   final int labResults;
   final int prescriptionRecords;
+
+  /// Histórico de checagens de interações restaurado junto.
+  final int interactionChecks;
 
   /// Texto curto em pt-BR com os contadores não nulos, ex.:
   /// "3 tratamentos, 45 doses, 2 médicos".
@@ -211,6 +219,9 @@ class RestoreSummary {
     }
     if (exams > 0) parts.add('$exams exames');
     if (labResults > 0) parts.add('$labResults laudos');
+    if (interactionChecks > 0) {
+      parts.add('$interactionChecks checagens de interações');
+    }
     if (emergencyContacts > 0) {
       parts.add('$emergencyContacts contatos de emergência');
     }
