@@ -36,7 +36,13 @@ export async function callOpenAiCompatible(
     model: config.model,
     messages,
     temperature: 0.1,
-    max_tokens: 1400,
+    // 12/2026: os modelos de raciocínio (deepseek-v4-flash da Pollinations,
+    // glm-5.3-flash da NVIDIA) queimam centenas de tokens ANTES do JSON; com
+    // 1400, o consultor de horários voltava truncado no meio do JSON
+    // ("...com água, e") e o app caía em "A IA não devolveu os dados no
+    // formato esperado". 4000 cobre raciocínio pesado + JSON de até 30
+    // medicamentos; o teto de TEMPO continua sendo o timeout individual.
+    max_tokens: 4000,
     stream: false,
   };
   // Parâmetro específico de provedor: só vai quando configurado (Pollinations
@@ -156,6 +162,21 @@ export async function callOpenAiCompatible(
     throw new Error('empty_response');
   }
   const content = (first['message']['content'] as string).trim();
+  // 12/2026: resposta cortada por orçamento de tokens (finish_reason =
+  // length) chega como HTTP 200 com texto válido, mas o JSON vem quebrado
+  // no meio e o app falha no parse ("formato esperado"). JSON truncado é
+  // FALHA — cai no próximo provedor em vez de enganar o cliente; JSON que
+  // aparenta estar fechado (termina com '}') é aceito mesmo com length.
+  if (first['finish_reason'] === 'length' && !content.endsWith('}')) {
+    logEvent('ai', 'provider_truncated_response', {
+      requestId,
+      provider: config.id,
+      model: config.model,
+      durationMs: Date.now() - startedAt,
+      contentLength: content.length,
+    });
+    throw new Error('truncated_response');
+  }
   logEvent('ai', 'provider_response_accepted', {
     requestId,
     provider: config.id,

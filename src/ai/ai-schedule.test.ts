@@ -57,6 +57,15 @@ function openAiOk(content: string): Response {
   return new Response(body, { status: 200 });
 }
 
+/// Resposta 200 truncada por orçamento de tokens — o caso real do consultor
+/// (deepseek/glm raciocinam antes do JSON e estouravam o max_tokens).
+function openAiTruncated(content: string): Response {
+  const body = JSON.stringify({
+    choices: [{ message: { content }, finish_reason: 'length' }],
+  });
+  return new Response(body, { status: 200 });
+}
+
 function openAiError(status: number, message: string): Response {
   const body = JSON.stringify({ error: { message, code: status, type: 'invalid_request_error' } });
   return new Response(body, { status });
@@ -149,6 +158,51 @@ test('orçamento de tempo do consultor: soma dos timeouts cabe no maxDuration de
   });
   const total = chain.reduce((sum, p) => sum + p.timeoutMs, 0);
   assert.ok(total <= 58_000, `soma dos timeouts (${total} ms) deve caber em 58 s`);
+});
+
+// ===== Truncamento de resposta (finish_reason=length) =====
+
+test('resposta truncada (finish_reason=length, JSON aberto) cai no próximo provedor', async () => {
+  const tried: Array<string | undefined> = [];
+  const fetchImpl = async (url: string | URL | Request, init?: RequestInit) => {
+    tried.push(JSON.parse(String(init?.body))['model'] as string | undefined);
+    if (tried.length === 1) {
+      // Regressão 12/2026: content 200 mas truncado no meio do JSON —
+      // antes virava sucesso e o app falhava em "formato esperado".
+      return openAiTruncated('{"summary":"ok","suggestions":[{"medicationId":"t1","reason":"Manutenção do horário atual. A prescrição orienta tomar pela manhã com água, e');
+    }
+    return openAiOk('{"summary":"ok","suggestions":[]}');
+  };
+  const result = await runProviderChain({
+    providers: [provider('pollinations'), provider('nvidia')],
+    messages: MESSAGES,
+    requestId: 'req-trunc',
+    medicationCount: MEDS.length,
+    fetchImpl: fetchImpl as typeof fetch,
+  });
+  assert.equal(result.status, 'success');
+  if (result.status === 'success') assert.equal(result.provider, 'nvidia');
+  assert.deepEqual(tried, ['modelo-pollinations', 'modelo-nvidia']);
+});
+
+test('resposta com finish_reason=length mas JSON aparentemente fechado é aceita', async () => {
+  let calls = 0;
+  const fetchImpl = async () => {
+    calls++;
+    return openAiTruncated('{"summary":"ok","suggestions":[]}');
+  };
+  const result = await runProviderChain({
+    providers: [provider('pollinations')],
+    messages: MESSAGES,
+    requestId: 'req-trunc-ok',
+    medicationCount: MEDS.length,
+    fetchImpl: fetchImpl as typeof fetch,
+  });
+  assert.equal(result.status, 'success');
+  assert.equal(calls, 1);
+  if (result.status === 'success') {
+    assert.equal(result.content, '{"summary":"ok","suggestions":[]}');
+  }
 });
 
 // ===== Fallback da cadeia com o bloco do consultor =====
