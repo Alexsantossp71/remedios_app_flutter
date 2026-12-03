@@ -8,6 +8,10 @@ import 'package:remedios_app_flutter/services/database_service.dart';
 /// checagens de interações da IA). Usuários já no banco criptografado v11
 /// recebem a tabela nova via _onUpgrade sem perder nada; v9 → v12 roda a
 /// trilha completa.
+///
+/// Limpeza do diretório temporário ignora falhas de lock (no Windows o
+/// arquivo SQLite pode ainda estar referenciado pelo pool de conexões do
+/// FFI — PathAccessException não pode derrubar o teste).
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -22,10 +26,20 @@ void main() {
     await dbService.close();
   });
 
+  /// Fecha o banco de teste e tenta remover o diretório temporário; lock
+  /// residual do Windows não é falha de teste.
+  Future<void> cleanup(Database db, Directory dir) async {
+    await db.close();
+    try {
+      dir.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Diretório fica para o SO limpar — nada além de lixo temporário.
+    }
+  }
+
   group('Migração para o schema v12', () {
     test('v11 → v12 cria ai_interaction_reports', () async {
       final dir = Directory.systemTemp.createTempSync('legacy_v11');
-      addTearDown(() => dir.deleteSync(recursive: true));
       final path = '${dir.path}/v11.db';
       final db = await openDatabase(path, version: 11);
 
@@ -36,11 +50,12 @@ void main() {
         "AND name='ai_interaction_reports'",
       );
       expect(tables, hasLength(1), reason: 'tabela v12 não foi criada');
+
+      await cleanup(db, dir);
     });
 
     test('v9 → v12 aplica a trilha completa e a tabela aceita inserts', () async {
       final dir = Directory.systemTemp.createTempSync('legacy_v9');
-      addTearDown(() => dir.deleteSync(recursive: true));
       final path = '${dir.path}/v9.db';
       final db = await openDatabase(path, version: 9);
 
@@ -80,6 +95,8 @@ void main() {
       expect(rows, hasLength(1));
       expect(rows.single['medications_json'],
           '["Losartana — 50mg", "AAS"]');
+
+      await cleanup(db, dir);
     });
   });
 }
