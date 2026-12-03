@@ -1,4 +1,11 @@
+import { randomUUID } from 'node:crypto';
+
 export const config = { runtime: 'nodejs' };
+
+function logEvent(event: string, fields: Record<string, string | number | boolean | null>): void {
+  // Never log medication names, dosages, prompts, authorization headers, or API keys.
+  console.info(JSON.stringify({ scope: 'ai-interactions', event, ...fields }));
+}
 
 interface RequestLike {
   method?: string;
@@ -80,6 +87,9 @@ async function callProvider(
   model: string,
   messages: unknown[],
   options: ProviderOptions,
+  provider: 'pollinations' | 'nvidia',
+  requestId: string,
+  medicationCount: number,
 ): Promise<string> {
   const requestBody: Record<string, unknown> = {
     model,
@@ -92,6 +102,8 @@ async function callProvider(
   // models. Send reasoning_effort only to NVIDIA, where it is supported.
   if (options.reasoningEffort) requestBody.reasoning_effort = options.reasoningEffort;
 
+  const startedAt = Date.now();
+  logEvent('provider_request_started', { requestId, provider, model, timeoutMs: options.timeoutMs, medicationCount });
   const response = await fetch(url, {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -118,18 +130,29 @@ async function callProvider(
       .replace(/(?:sk|pk)_[A-Za-z0-9_-]{8,}/g, '[redacted]')
       .replace(/[^a-zA-Z0-9_ .,:;()/-]/g, '')
       .slice(0, 160);
+    logEvent('provider_http_error', { requestId, provider, model, httpStatus: response.status, durationMs: Date.now() - startedAt, detail: safeDetail || 'no_safe_detail' });
     throw new Error(`http_${response.status}${safeDetail ? `:${safeDetail}` : ''}`);
   }
+  logEvent('provider_http_success', { requestId, provider, model, httpStatus: response.status, durationMs: Date.now() - startedAt });
   const payload: unknown = await response.json();
-  if (!isRecord(payload) || !Array.isArray(payload.choices)) throw new Error('invalid_response');
+  if (!isRecord(payload) || !Array.isArray(payload.choices)) {
+    logEvent('provider_invalid_payload', { requestId, provider, model, durationMs: Date.now() - startedAt, payloadType: typeof payload });
+    throw new Error('invalid_response');
+  }
   const first = payload.choices[0];
   if (!isRecord(first) || !isRecord(first.message) || typeof first.message.content !== 'string' || !first.message.content.trim()) {
+    logEvent('provider_empty_response', { requestId, provider, model, durationMs: Date.now() - startedAt });
     throw new Error('empty_response');
   }
-  return first.message.content.trim();
+  const content = first.message.content.trim();
+  logEvent('provider_response_accepted', { requestId, provider, model, durationMs: Date.now() - startedAt, contentLength: content.length });
+  return content;
 }
 
 export default async function handler(req: RequestLike, res: ResponseLike): Promise<void> {
+  const requestId = randomUUID();
+  const requestStartedAt = Date.now();
+  logEvent('request_received', { requestId, method: req.method || 'unknown' });
   if (req.method !== 'POST') { sendJson(res, 405, { error: 'method_not_allowed' }); return; }
   if (!requireAppToken(req, res)) return;
   const ip = clientIp(req);
@@ -137,7 +160,11 @@ export default async function handler(req: RequestLike, res: ResponseLike): Prom
   const body = parseBody(req);
   if (!isRecord(body)) { sendJson(res, 400, { error: 'invalid_request' }); return; }
   const medications = readMedications(body.medications);
-  if (!medications) { sendJson(res, 400, { error: 'invalid_medications' }); return; }
+  if (!medications) {
+    logEvent('request_rejected', { requestId, reason: 'invalid_medications' });
+    sendJson(res, 400, { error: 'invalid_medications', requestId });
+    return;
+  }
   registerHit(ip);
 
   const medicationText = medications.map((m, i) => `${i + 1}. ${m.name}${m.dosage ? ` — ${m.dosage}` : ''}`).join('\n');
@@ -147,6 +174,7 @@ export default async function handler(req: RequestLike, res: ResponseLike): Prom
   ];
   const pollinationsKey = process.env.POLLINATIONS_API_KEY;
   const nvidiaKey = process.env.NVIDIA_API_KEY;
+  logEvent('request_validated', { requestId, medicationCount: medications.length, pollinationsConfigured: Boolean(pollinationsKey), nvidiaConfigured: Boolean(nvidiaKey) });
 
   const providerErrors: Record<string, string> = {};
   if (pollinationsKey) {
@@ -157,13 +185,17 @@ export default async function handler(req: RequestLike, res: ResponseLike): Prom
         process.env.POLLINATIONS_INTERACTIONS_MODEL || 'deepseek/deepseek-v4-flash',
         messages,
         { timeoutMs: 18_000 },
+        'pollinations',
+        requestId,
+        medications.length,
       );
-      sendJson(res, 200, { content, provider: 'pollinations' });
+      logEvent('request_succeeded', { requestId, provider: 'pollinations', durationMs: Date.now() - requestStartedAt });
+      sendJson(res, 200, { content, provider: 'pollinations', requestId });
       return;
     } catch (error) {
       const code = error instanceof Error ? error.message : 'unknown_error';
       providerErrors.pollinations = code.slice(0, 80);
-      console.error('[ai-interactions] Pollinations falhou:', code);
+      logEvent('provider_failed', { requestId, provider: 'pollinations', error: code.slice(0, 160) });
     }
   }
   if (nvidiaKey) {
@@ -174,20 +206,26 @@ export default async function handler(req: RequestLike, res: ResponseLike): Prom
         process.env.NVIDIA_INTERACTIONS_MODEL || 'z-ai/glm-5.3-flash',
         messages,
         { timeoutMs: 32_000, reasoningEffort: 'low' },
+        'nvidia',
+        requestId,
+        medications.length,
       );
-      sendJson(res, 200, { content, provider: 'nvidia' });
+      logEvent('request_succeeded', { requestId, provider: 'nvidia', durationMs: Date.now() - requestStartedAt });
+      sendJson(res, 200, { content, provider: 'nvidia', requestId });
       return;
     } catch (error) {
       const code = error instanceof Error ? error.message : 'unknown_error';
       providerErrors.nvidia = code.slice(0, 80);
-      console.error('[ai-interactions] NVIDIA falhou:', code);
+      logEvent('provider_failed', { requestId, provider: 'nvidia', error: code.slice(0, 160) });
     }
   }
   if (!pollinationsKey && !nvidiaKey) {
-    sendJson(res, 503, { error: 'ai_provider_not_configured' });
+    logEvent('request_failed', { requestId, reason: 'providers_not_configured', durationMs: Date.now() - requestStartedAt });
+    sendJson(res, 503, { error: 'ai_provider_not_configured', requestId });
     return;
   }
-  sendJson(res, 502, { error: 'ai_providers_unavailable', providers: {
+  logEvent('request_failed', { requestId, reason: 'all_providers_unavailable', durationMs: Date.now() - requestStartedAt, pollinationsError: providerErrors.pollinations || 'not_attempted', nvidiaError: providerErrors.nvidia || 'not_attempted' });
+  sendJson(res, 502, { error: 'ai_providers_unavailable', requestId, providers: {
     pollinations: pollinationsKey ? (providerErrors.pollinations || 'not_attempted') : 'not_configured',
     nvidia: nvidiaKey ? (providerErrors.nvidia || 'not_attempted') : 'not_configured',
   } });
