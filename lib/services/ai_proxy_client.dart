@@ -168,15 +168,26 @@ class AiProxyClient {
     }
   }
 
+  /// Mensagem amigável para 502 do backend: lista o estado de CADA provedor
+  /// que o backend reportou (a cadeia é definida no servidor — hoje
+  /// Pollinations → NVIDIA → Groq; novos provedores aparecem sem mudança
+  /// aqui). Códigos técnicos dos provedores são mantidos: ajudam o
+  /// diagnóstico e não contêm dados médicos nem credenciais.
   String _providerFailureMessage(String body) {
     try {
       final decoded = jsonDecode(body);
       if (decoded is Map<String, dynamic>) {
         final providers = decoded['providers'];
-        if (providers is Map<String, dynamic>) {
-          final pollinations = providers['pollinations']?.toString() ?? 'unknown';
-          final nvidia = providers['nvidia']?.toString() ?? 'unknown';
-          return 'Falha nos provedores (Pollinations: $pollinations; NVIDIA: $nvidia).';
+        if (providers is Map<String, dynamic> && providers.isNotEmpty) {
+          const labels = {
+            'pollinations': 'Pollinations',
+            'nvidia': 'NVIDIA',
+            'groq': 'Groq',
+          };
+          final parts = providers.entries
+              .map((entry) => '${labels[entry.key] ?? entry.key}: ${entry.value}')
+              .join('; ');
+          return 'Falha nos provedores ($parts).';
         }
       }
     } catch (_) {}

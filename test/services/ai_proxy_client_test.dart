@@ -352,4 +352,82 @@ void main() {
       );
     });
   });
+
+  group('AiProxyClient — checagem de interações (API Vercel)', () {
+    Future<AiException> capture502(String body) async {
+      final client = RecordingClient((request) async {
+        return http.Response(body, 502, headers: {'content-type': 'application/json'});
+      });
+      final proxy = AiProxyClient(client: client, isWebOverride: false);
+      try {
+        await proxy.interactionsCompletion([
+          {'name': 'A', 'dosage': '1mg'},
+          {'name': 'B', 'dosage': '2mg'},
+        ]);
+      } on AiException catch (error) {
+        return error;
+      }
+      fail('deveria ter lançado AiException');
+    }
+
+    test('502 lista os provedores reportados pelo backend (com Groq)', () async {
+      // Regressão 12/2026: a cadeia do backend ganhou Groq como 3º provedor;
+      // a mensagem deve refletir dinamicamente o que o servidor reportar.
+      final error = await capture502(
+        jsonEncode({
+          'error': 'ai_providers_unavailable',
+          'providers': {
+            'pollinations': 'http_400:model_not_found',
+            'nvidia': 'timeout:AbortError',
+            'groq': 'http_503:down',
+          },
+        }),
+      );
+      expect(error.status, 502);
+      expect(error.message, contains('Pollinations: http_400:model_not_found'));
+      expect(error.message, contains('NVIDIA: timeout:AbortError'));
+      expect(error.message, contains('Groq: http_503:down'));
+    });
+
+    test('502 com provedor desconhecido usa o id bruto sem quebrar', () async {
+      final error = await capture502(
+        jsonEncode({
+          'error': 'ai_providers_unavailable',
+          'providers': {'futuro-provedor': 'http_500'},
+        }),
+      );
+      expect(error.message, contains('futuro-provedor: http_500'));
+    });
+
+    test('502 sem mapa de provedores cai na mensagem genérica', () async {
+      final error = await capture502(
+        jsonEncode({'error': 'ai_providers_unavailable'}),
+      );
+      expect(error.message, 'Os provedores de IA estão temporariamente indisponíveis.');
+    });
+
+    test('envia medications e X-App-Token para a API da Vercel', () async {
+      final client = RecordingClient((request) async {
+        return http.Response(
+          jsonEncode({'content': '{"summary":"ok"}', 'provider': 'pollinations'}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final proxy = AiProxyClient(client: client, isWebOverride: false);
+      final content = await proxy.interactionsCompletion([
+        {'name': 'Amoxicilina', 'dosage': '500mg'},
+        {'name': 'Losartana', 'dosage': '50mg'},
+      ]);
+      expect(content, '{"summary":"ok"}');
+      final request = client.requests.single;
+      expect(
+        request.url.toString(),
+        'https://remedios-app-flutter.vercel.app/api/ai-interactions',
+      );
+      expect(request.headers['x-app-token'], appToken);
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['medications'], hasLength(2));
+    });
+  });
 }

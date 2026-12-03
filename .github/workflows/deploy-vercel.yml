@@ -23,15 +23,21 @@ jobs:
       - name: Get dependencies
         run: flutter pub get
 
-      # As chaves de IA (NVIDIA_API_KEY, GEMINI_API_KEY, OPENROUTER_API_KEY)
+      # As chaves de IA (POLLINATIONS_API_KEY, NVIDIA_API_KEY, GROQ_API_KEY)
       # NÃO entram no build do cliente: vivem só como env vars do projeto na
-      # Vercel e são usadas pela função serverless em api/read-card.ts.
+      # Vercel e são usadas pela função serverless em api/ai-interactions.ts.
 
       # O build da Vercel NÃO falha em erro de tipo — ele transpila mesmo
       # assim. Sem este gate, uma função com módulo quebrado era implantada
       # com "sucesso" e só quebrava em runtime, como 500 FUNCTION_INVOCATION_FAILED.
       - name: Install and typecheck API
         run: npm ci && npm run typecheck
+
+      # Testes unitários da infra de IA (cenários de fallback A-F do spec,
+      # validação de entrada, rate limit e sanitização) — tudo com fetch
+      # mockado, sem chamada real a provedor.
+      - name: Run API unit tests
+        run: npm run test:api
 
       - name: Build with Vercel (web + funções)
         env:
