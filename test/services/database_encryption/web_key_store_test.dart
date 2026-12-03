@@ -46,38 +46,38 @@ void main() {
     expect(envelopeJson, isNot(contains('key')));
   });
 
-  test('sessão seguinte no mesmo aparelho desbloqueia sozinha (PIN não é pedido)', () async {
-    final key = await store.setupWithPassword(_password);
-
-    // Simula uma nova sessão (reload): o espelho do aparelho resolve a
-    // chave sem pedir o PIN novamente.
-    final newSession = WebDatabaseKeyStore(storage: storage);
-    expect(newSession.state, DatabaseKeyState.unlocked);
-    expect(newSession.hasStoredEnvelope, isTrue);
-    expect(await newSession.readKey(), key);
-  });
-
   test(
-    'espelho do aparelho ausente: fallback volta a pedir a senha',
+    'sessão seguinte no mesmo aparelho desbloqueia sozinha (PIN não é pedido)',
     () async {
       final key = await store.setupWithPassword(_password);
-      // Remove o espelho (ex.: limpeza parcial do navegador): só o
-      // envelope autenticado resta.
-      storage.removeItem(WebDatabaseKeyStore.deviceKeyStorageKey);
 
+      // Simula uma nova sessão (reload): o espelho do aparelho resolve a
+      // chave sem pedir o PIN novamente.
       final newSession = WebDatabaseKeyStore(storage: storage);
-      expect(newSession.state, DatabaseKeyState.locked);
-      expect(
-        () => newSession.readKey(),
-        throwsA(isA<DatabaseUnlockRequiredException>()),
-      );
-
-      final unlocked = await newSession.unlockWithPassword(_password);
-      expect(unlocked, key);
       expect(newSession.state, DatabaseKeyState.unlocked);
+      expect(newSession.hasStoredEnvelope, isTrue);
       expect(await newSession.readKey(), key);
     },
   );
+
+  test('espelho do aparelho ausente: fallback volta a pedir a senha', () async {
+    final key = await store.setupWithPassword(_password);
+    // Remove o espelho (ex.: limpeza parcial do navegador): só o
+    // envelope autenticado resta.
+    storage.removeItem(WebDatabaseKeyStore.deviceKeyStorageKey);
+
+    final newSession = WebDatabaseKeyStore(storage: storage);
+    expect(newSession.state, DatabaseKeyState.locked);
+    expect(
+      () => newSession.readKey(),
+      throwsA(isA<DatabaseUnlockRequiredException>()),
+    );
+
+    final unlocked = await newSession.unlockWithPassword(_password);
+    expect(unlocked, key);
+    expect(newSession.state, DatabaseKeyState.unlocked);
+    expect(await newSession.readKey(), key);
+  });
 
   test(
     'senha incorreta lança DatabaseUnlockWrongPassword e mantém o envelope',
@@ -106,17 +106,20 @@ void main() {
     expect(store.hasStoredEnvelope, isTrue);
   });
 
-  test('setup com PIN de 6 dígitos cria cofre; abertura seguinte não pede PIN', () async {
-    final key = await store.setupWithPassword('482913');
-    expect(key, hasLength(32));
-    expect(store.state, DatabaseKeyState.unlocked);
+  test(
+    'setup com PIN de 6 dígitos cria cofre; abertura seguinte não pede PIN',
+    () async {
+      final key = await store.setupWithPassword('482913');
+      expect(key, hasLength(32));
+      expect(store.state, DatabaseKeyState.unlocked);
 
-    // Nova sessão (reload): desbloqueia sozinha pelo espelho do aparelho,
-    // sem chamar unlockWithPassword.
-    final newSession = WebDatabaseKeyStore(storage: storage);
-    expect(newSession.state, DatabaseKeyState.unlocked);
-    expect(await newSession.readKey(), key);
-  });
+      // Nova sessão (reload): desbloqueia sozinha pelo espelho do aparelho,
+      // sem chamar unlockWithPassword.
+      final newSession = WebDatabaseKeyStore(storage: storage);
+      expect(newSession.state, DatabaseKeyState.unlocked);
+      expect(await newSession.readKey(), key);
+    },
+  );
 
   test(
     'restauração em perfil limpo: envelope exportado + senha correta',
@@ -187,17 +190,14 @@ void main() {
     },
   );
 
-  test(
-    'deleteKey remove envelope, espelho do aparelho e sessão',
-    () async {
-      await store.setupWithPassword(_password);
-      await store.deleteKey();
-      expect(store.hasStoredEnvelope, isFalse);
-      expect(storage.getItem(WebDatabaseKeyStore.deviceKeyStorageKey), isNull);
-      expect(store.state, DatabaseKeyState.needsSetup);
-      expect(await store.readKey(), isNull);
-    },
-  );
+  test('deleteKey remove envelope, espelho do aparelho e sessão', () async {
+    await store.setupWithPassword(_password);
+    await store.deleteKey();
+    expect(store.hasStoredEnvelope, isFalse);
+    expect(storage.getItem(WebDatabaseKeyStore.deviceKeyStorageKey), isNull);
+    expect(store.state, DatabaseKeyState.needsSetup);
+    expect(await store.readKey(), isNull);
+  });
 
   test(
     'createKeyIfAbsent não é suportado na web (modelo de desbloqueio)',
@@ -205,6 +205,52 @@ void main() {
       expect(
         () => store.createKeyIfAbsent(List<int>.generate(32, (_) => 0)),
         throwsA(isA<UnsupportedError>()),
+      );
+    },
+  );
+
+  test(
+    'lock trava a sessão: gate volta a pedir PIN e envelope permanece',
+    () async {
+      final key = await store.setupWithPassword(_password);
+      expect(store.state, DatabaseKeyState.unlocked);
+
+      store.lock();
+
+      // Estado locked (envelope intacto, espelho removido, sessão vazia).
+      expect(store.state, DatabaseKeyState.locked);
+      expect(store.hasStoredEnvelope, isTrue);
+      expect(storage.getItem(WebDatabaseKeyStore.deviceKeyStorageKey), isNull);
+      expect(
+        () => store.readKey(),
+        throwsA(isA<DatabaseUnlockRequiredException>()),
+      );
+
+      // Desbloqueio pelo PIN regrava o espelho: a conveniência de retorno
+      // automático volta a valer a partir dali.
+      final unlocked = await store.unlockWithPassword(_password);
+      expect(unlocked, key);
+      expect(store.state, DatabaseKeyState.unlocked);
+      expect(
+        storage.getItem(WebDatabaseKeyStore.deviceKeyStorageKey),
+        isNotNull,
+      );
+      expect(await store.readKey(), key);
+    },
+  );
+
+  test(
+    'lock sobrevive a nova sessão (reload) — PIN continua obrigatório',
+    () async {
+      await store.setupWithPassword(_password);
+      store.lock();
+
+      // Simula nova sessão: sem espelho, o gate pede o PIN de novo.
+      final newSession = WebDatabaseKeyStore(storage: storage);
+      expect(newSession.state, DatabaseKeyState.locked);
+      expect(
+        () => newSession.readKey(),
+        throwsA(isA<DatabaseUnlockRequiredException>()),
       );
     },
   );

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/recent_registries_service.dart';
 import 'registry_entries.dart';
 
 /// Quem importa `registry_open.dart` também enxerga [RegistryPage] — o
@@ -43,7 +44,9 @@ void openRegistryScreen(BuildContext context, RegistryPage page) {
     scope.openRegistry(page);
     return;
   }
-  Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => page.screen),
-  );
+  // Mobile (rota de página inteira): a abertura entra na ordem de uso
+  // recente — mesma regra da lateral no desktop (que registra no
+  // MainShell._openRegistry, caminho do escopo acima).
+  RecentRegistriesService.instance.record(page);
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => page.screen));
 }

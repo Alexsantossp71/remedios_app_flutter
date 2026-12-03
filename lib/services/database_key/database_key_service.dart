@@ -162,6 +162,15 @@ class DatabaseKeyService {
     await store.createKeyIfAbsent(key);
   }
 
+  /// Web: bloqueia o cofre manualmente — descarta a chave da sessão e o
+  /// espelho do aparelho; o envelope de recuperação permanece. O gate
+  /// volta a pedir o PIN (inclusive no próximo retorno do navegador) e o
+  /// desbloqueio regrava o espelho. Veja [WebDatabaseKeyStore.lock].
+  void lockVault() {
+    assert(kIsWeb, 'lockVault is only meaningful on web');
+    _webStore!.lock();
+  }
+
   /// Apaga TODO o material de chaves do cofre: envelope de recuperação +
   /// espelho do aparelho (web) ou a DEK do Keystore/Keychain (nativo).
   ///

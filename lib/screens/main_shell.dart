@@ -6,8 +6,11 @@ import '../core/app_bootstrap.dart';
 import '../core/design/app_shell.dart';
 import '../core/design/app_tokens.dart';
 import '../core/service_locator.dart';
+import '../services/database_key/database_key_service.dart';
+import '../services/database_key/vault_lock.dart';
 import '../services/database_service.dart';
 import '../services/notification_service.dart';
+import '../services/recent_registries_service.dart';
 import '../widgets/create_choice_sheet.dart';
 import 'consultations_screen.dart';
 import 'create_flows.dart';
@@ -42,6 +45,15 @@ class _MainShellState extends State<MainShell>
     with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    // Ordem dos Registros pelo uso recente: carrega o que foi aberto em
+    // sessões anteriores (localStorage no web). Ao chegar, a notificação
+    // reconstrói a lateral e o card "Meus cadastros" na ordem nova.
+    RecentRegistriesService.instance.load();
+  }
+
   /// Tela de Registros aberta no espaço de conteúdo (desktop): null mostra
   /// as abas normais; um [RegistryPage] mostra aquela tela com a barra
   /// lateral intacta — mesmo padrão das abas.
@@ -67,11 +79,46 @@ class _MainShellState extends State<MainShell>
 
   /// Padrão desktop: Registros abrem como as abas — o conteúdo troca e a
   /// barra lateral segue na tela. Qualquer aba principal fecha o registro
-  /// aberto (é o "voltar" natural).
+  /// aberto (é o "voltar" natural). A abertura entra na ordem de uso
+  /// recente (persistida — sobrevive a fechar o app).
   void _openRegistry(RegistryPage page) {
+    RecentRegistriesService.instance.record(page);
     if (_openRegistryPage == page) return;
     setState(() => _openRegistryPage = page);
     _tabFade.forward(from: 0);
+  }
+
+  /// Bloqueia o cofre (web): descarta a chave da sessão e o espelho do
+  /// aparelho — o gate volta a pedir o PIN, inclusive depois de fechar e
+  /// reabrir a aba. Confirma antes: é a ação que encerra esta sessão de
+  /// uso. Nativo não tem bloqueio manual (o cofre do SO resolve a chave
+  /// de forma transparente).
+  Future<void> _lockVault() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Bloquear o cofre?'),
+        content: const Text(
+          'O app volta à tela de desbloqueio e o PIN volta a ser pedido '
+          'para reabrir neste navegador — inclusive depois de fechar e '
+          'abrir a aba de novo. Seus dados continuam salvos e '
+          'criptografados.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Bloquear'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    DatabaseKeyService.instance.lockVault();
+    enterPersistentApp(sl<NotificationService>());
   }
 
   static const _destinations = [
@@ -242,8 +289,7 @@ class _MainShellState extends State<MainShell>
     // lateral segue na tela. O fade calmo vale para ambos (mesma
     // controller _tabFade).
     final openRegistry = _openRegistryPage;
-    final content =
-        openRegistry == null
+    final content = openRegistry == null
         ? IndexedStack(index: _selectedIndex, children: _pages)
         : openRegistry.screen;
 
@@ -336,30 +382,40 @@ class _MainShellState extends State<MainShell>
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                children: [
-                  for (var i = 0; i < 3; i++)
-                    _SidebarNavItem(
-                      icon: _destinations[i].icon,
-                      selectedIcon: _destinations[i].selectedIcon,
-                      label: _destinations[i].label,
-                      selected:
-                          _openRegistryPage == null && _selectedIndex == i,
-                      onTap: () => _switchTab(i),
-                    ),
-                  // Respiro entre o grupo de abas e os atalhos de
-                  // Registros — sem virar cabeçalho de seção.
-                  const SizedBox(height: 8),
-                  for (final page in RegistryPage.values)
-                    _SidebarNavItem(
-                      icon: page.icon,
-                      label: page.label,
-                      selected: _openRegistryPage == page,
-                      onTap: () => _openRegistry(page),
-                      buttonSemantics: true,
-                    ),
-                ],
+              // Ouve o serviço de uso recente: a ordem persistida chega
+              // async no boot e qualquer abertura troca as posições.
+              child: ListenableBuilder(
+                listenable: RecentRegistriesService.instance,
+                builder: (context, _) => ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                  children: [
+                    for (var i = 0; i < 3; i++)
+                      _SidebarNavItem(
+                        icon: _destinations[i].icon,
+                        selectedIcon: _destinations[i].selectedIcon,
+                        label: _destinations[i].label,
+                        selected:
+                            _openRegistryPage == null && _selectedIndex == i,
+                        onTap: () => _switchTab(i),
+                      ),
+                    // Respiro entre o grupo de abas e os atalhos de
+                    // Registros — sem virar cabeçalho de seção.
+                    const SizedBox(height: 8),
+                    // Ordem pelo uso recente (persistida entre sessões):
+                    // o que você abriu por último vem primeiro, os demais
+                    // seguem na ordem canônica. Reage a aberturas feitas
+                    // por qualquer caminho (card do Perfil, links cruzados).
+                    for (final page
+                        in RecentRegistriesService.instance.orderedPages)
+                      _SidebarNavItem(
+                        icon: page.icon,
+                        label: page.label,
+                        selected: _openRegistryPage == page,
+                        onTap: () => _openRegistry(page),
+                        buttonSemantics: true,
+                      ),
+                  ],
+                ),
               ),
             ),
             const Divider(height: 1, indent: 16, endIndent: 16),
@@ -369,11 +425,24 @@ class _MainShellState extends State<MainShell>
                 icon: _destinations[3].icon,
                 selectedIcon: _destinations[3].selectedIcon,
                 label: _destinations[3].label,
-                selected:
-                    _openRegistryPage == null && _selectedIndex == 3,
+                selected: _openRegistryPage == null && _selectedIndex == 3,
                 onTap: () => _switchTab(3),
               ),
             ),
+            // Bloqueio manual do cofre — só no web, com o cofre já
+            // criado/desbloqueado e fora do modo demo (que não usa o
+            // cofre e não pode apagar o espelho do aparelho real).
+            if (VaultLock.isAvailable)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: _SidebarNavItem(
+                  icon: Icons.lock_outline,
+                  label: 'Bloquear cofre',
+                  selected: false,
+                  onTap: _lockVault,
+                  buttonSemantics: true,
+                ),
+              ),
           ],
         ),
       ),

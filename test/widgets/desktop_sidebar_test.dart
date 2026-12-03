@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:remedios_app_flutter/core/theme/app_theme.dart';
 import 'package:remedios_app_flutter/providers/consultation_provider.dart';
@@ -13,7 +14,9 @@ import 'package:remedios_app_flutter/providers/therapy_provider.dart';
 import 'package:remedios_app_flutter/providers/user_profile_provider.dart';
 import 'package:remedios_app_flutter/screens/main_shell.dart';
 import 'package:remedios_app_flutter/screens/treatments_screen.dart';
+import 'package:remedios_app_flutter/services/database_key/vault_lock.dart';
 import 'package:remedios_app_flutter/services/database_service.dart';
+import 'package:remedios_app_flutter/services/recent_registries_service.dart';
 
 import '../database_setup.dart';
 
@@ -35,6 +38,8 @@ void main() {
 
   setUp(() async {
     await initializeDateFormatting('pt_BR');
+    SharedPreferences.setMockInitialValues({});
+    RecentRegistriesService.resetForTesting();
     await setupTestDatabase();
     therapy = TherapyProvider();
     doctors = DoctorProvider();
@@ -87,35 +92,34 @@ void main() {
     await pump(tester);
   }
 
-  testWidgets(
-    'barra lateral mostra as abas e os 5 atalhos de registros',
-    (tester) async {
-      await pumpShellWide(tester);
+  testWidgets('barra lateral mostra as abas e os 5 atalhos de registros', (
+    tester,
+  ) async {
+    await pumpShellWide(tester);
 
-      // Sem rail — foi substituído pela barra lateral.
-      expect(find.byType(NavigationRail), findsNothing);
+    // Sem rail — foi substituído pela barra lateral.
+    expect(find.byType(NavigationRail), findsNothing);
 
-      // Sem cabeçalhos de seção (removidos por pedido do usuário).
-      expect(find.text('NAVEGAÇÃO'), findsNothing);
-      expect(find.text('REGISTROS'), findsNothing);
+    // Sem cabeçalhos de seção (removidos por pedido do usuário).
+    expect(find.text('NAVEGAÇÃO'), findsNothing);
+    expect(find.text('REGISTROS'), findsNothing);
 
-      // Abas principais + Perfil fixado no rodapé da lateral.
-      expect(find.text('Hoje'), findsOneWidget);
-      expect(find.text('Tratamentos'), findsOneWidget);
-      expect(find.text('Consultas'), findsOneWidget);
-      expect(find.text('Perfil'), findsOneWidget);
+    // Abas principais + Perfil fixado no rodapé da lateral.
+    expect(find.text('Hoje'), findsOneWidget);
+    expect(find.text('Tratamentos'), findsOneWidget);
+    expect(find.text('Consultas'), findsOneWidget);
+    expect(find.text('Perfil'), findsOneWidget);
 
-      // Os 5 registros da lateral (mesmos do card "Meus cadastros").
-      expect(find.text('Médicos'), findsOneWidget);
-      expect(find.text('Exames'), findsOneWidget);
-      expect(find.text('Resultados de laboratório'), findsOneWidget);
-      expect(find.text('Planos e convênios'), findsOneWidget);
-      expect(find.text('Progresso'), findsOneWidget);
+    // Os 5 registros da lateral (mesmos do card "Meus cadastros").
+    expect(find.text('Médicos'), findsOneWidget);
+    expect(find.text('Exames'), findsOneWidget);
+    expect(find.text('Resultados de laboratório'), findsOneWidget);
+    expect(find.text('Planos e convênios'), findsOneWidget);
+    expect(find.text('Progresso'), findsOneWidget);
 
-      // Nenhum item tem chevron (">") ao lado.
-      expect(find.byIcon(Icons.chevron_right), findsNothing);
-    },
-  );
+    // Nenhum item tem chevron (">") ao lado.
+    expect(find.byIcon(Icons.chevron_right), findsNothing);
+  });
 
   testWidgets('atalho Médicos abre a tela dentro do shell (lateral fica)', (
     tester,
@@ -169,7 +173,10 @@ void main() {
     await pump(tester);
 
     expect(
-      find.descendant(of: find.byType(AppBar), matching: find.text('Progresso')),
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Progresso'),
+      ),
       findsOneWidget,
     );
     // Padrão desktop: a lateral segue na tela com o registro aberto.
@@ -229,5 +236,72 @@ void main() {
       matching: find.byType(Semantics),
     );
     expect(perfilItem, findsWidgets);
+  });
+
+  double topOf(WidgetTester tester, String label) =>
+      tester.getTopLeft(find.text(label)).dy;
+
+  testWidgets('atalho aberto sobe no grupo de Registros e a ordem persiste', (
+    tester,
+  ) async {
+    await pumpShellWide(tester);
+
+    // Ordem canônica inicial: Médicos antes de Progresso.
+    expect(topOf(tester, 'Médicos'), lessThan(topOf(tester, 'Progresso')));
+
+    // Abre Progresso pela lateral…
+    await tester.tap(find.text('Progresso'));
+    await pump(tester);
+    await pump(tester);
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.text('Progresso'),
+      ),
+      findsOneWidget,
+    );
+
+    // …e volta a uma aba (o "voltar" natural). Na lateral, Progresso
+    // subiu para o topo do grupo de Registros.
+    await tester.tap(find.text('Tratamentos'));
+    await pump(tester);
+    await pump(tester);
+    expect(topOf(tester, 'Progresso'), lessThan(topOf(tester, 'Médicos')));
+
+    // Nova sessão (nova árvore, mesmo storage): a ordem persistida chega
+    // pelo load e o topo continua.
+    await pumpShellWide(tester);
+    await pump(tester);
+    await pump(tester);
+    expect(topOf(tester, 'Progresso'), lessThan(topOf(tester, 'Médicos')));
+    expect(topOf(tester, 'Progresso'), lessThan(topOf(tester, 'Exames')));
+  });
+
+  testWidgets('item "Bloquear cofre" não aparece fora do web', (tester) async {
+    await pumpShellWide(tester);
+
+    // VM não é web — e o cofre do SO não tem sessão a bloquear.
+    expect(find.text('Bloquear cofre'), findsNothing);
+  });
+
+  testWidgets('"Bloquear cofre": diálogo confirma e cancelar mantém o shell', (
+    tester,
+  ) async {
+    VaultLock.availableOverride = true;
+    addTearDown(() => VaultLock.availableOverride = null);
+
+    await pumpShellWide(tester);
+    expect(find.text('Bloquear cofre'), findsOneWidget);
+
+    await tester.tap(find.text('Bloquear cofre'));
+    await pump(tester);
+
+    expect(find.text('Bloquear o cofre?'), findsOneWidget);
+
+    // Cancelar: nada acontece — o shell segue de pé.
+    await tester.tap(find.text('Cancelar'));
+    await pump(tester);
+    expect(find.text('Bloquear o cofre?'), findsNothing);
+    expect(find.text('Hoje'), findsOneWidget);
   });
 }

@@ -202,6 +202,18 @@ class WebDatabaseKeyStore implements DatabaseKeyStore {
     _storage.removeItem(deviceKeyStorageKey);
   }
 
+  /// Trava o cofre desta sessão E do próximo retorno deste navegador:
+  /// descarta a chave em memória e remove o espelho do aparelho. O
+  /// envelope de recuperação NÃO é tocado — [state] passa a ser
+  /// [DatabaseKeyState.locked], o gate volta a pedir o PIN e o
+  /// desbloqueio regrava o espelho (a conveniência de retorno automático
+  /// volta a valer a partir dali). Usado pelo item "Bloquear cofre" da
+  /// barra lateral; o nativo não tem equivalente (cofre do SO).
+  void lock() {
+    _sessionKey = null;
+    _storage.removeItem(deviceKeyStorageKey);
+  }
+
   Future<List<int>> _unlockEnvelope(
     RecoveryEnvelope envelope,
     String password,
