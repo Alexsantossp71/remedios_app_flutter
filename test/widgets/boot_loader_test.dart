@@ -98,7 +98,34 @@ void main() {
       expect(onEnterCalls, hasLength(1));
       expect(onDemoCalls, isEmpty);
 
-      // Demo → onDemo.
+      // Guard de duplo toque: com "Entrar" disparado, AMBOS os botões
+      // desligam — um segundo toque não pode rodar o bootstrap em
+      // paralelo (era o caminho para doses duplicadas no banco). O
+      // callback de Enter tampouco é chamado de novo.
+      await tester.tap(find.text('Entrar'));
+      await tester.pump();
+      expect(onEnterCalls, hasLength(1));
+
+      // Demo → onDemo, num BootLoader NOVO (mesma tela reiniciada): o
+      // guard é por sessão de boot, não eterno. A key força Estado novo —
+      // pumpWidget com a mesma árvore REUTILIZARIA o State (e o guard
+      // ativo, que é exatamente o comportamento de produção: o runApp
+      // seguinte troca de árvore inteira).
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BootLoader(
+            key: const ValueKey('boot-segunda-instancia'),
+            steps: fakeSteps(['Um', 'Dois', 'Três']),
+            onEnter: () => onEnterCalls.add(1),
+            onDemo: () => onDemoCalls.add(1),
+            animationDuration: const Duration(seconds: 1),
+            doneHold: const Duration(milliseconds: 100),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 150));
       await tester.tap(find.text('Demo (não salva dados)'));
       await tester.pump();
       expect(onDemoCalls, hasLength(1));
@@ -196,38 +223,39 @@ void main() {
       expect(onEnterCalls, hasLength(1));
     });
 
-    testWidgets('reduced motion: percentual salta por etapas e ações aparecem', (
-      tester,
-    ) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(disableAnimations: true);
-      addTearDown(
-        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
-      );
+    testWidgets(
+      'reduced motion: percentual salta por etapas e ações aparecem',
+      (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
 
-      final onEnterCalls = <int>[];
-      await tester.pumpWidget(
-        MaterialApp(
-          home: BootLoader(
-            steps: fakeSteps(['Um', 'Dois', 'Três']),
-            onEnter: () => onEnterCalls.add(1),
-            onDemo: () {},
-            animationDuration: const Duration(seconds: 1),
-            doneHold: const Duration(milliseconds: 50),
+        final onEnterCalls = <int>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            home: BootLoader(
+              steps: fakeSteps(['Um', 'Dois', 'Três']),
+              onEnter: () => onEnterCalls.add(1),
+              onDemo: () {},
+              animationDuration: const Duration(seconds: 1),
+              doneHold: const Duration(milliseconds: 50),
+            ),
           ),
-        ),
-      );
-      await tester.pump(); // microtasks: etapas concluem
-      await tester.pump(); // tick: reduced motion → termina imediatamente
+        );
+        await tester.pump(); // microtasks: etapas concluem
+        await tester.pump(); // tick: reduced motion → termina imediatamente
 
-      expect(find.text('100%'), findsOneWidget);
-      expect(find.text(bootDoneLabel), findsOneWidget);
+        expect(find.text('100%'), findsOneWidget);
+        expect(find.text(bootDoneLabel), findsOneWidget);
 
-      await tester.pump(const Duration(milliseconds: 60));
-      expect(find.text('Entrar'), findsOneWidget);
-      expect(find.text('Demo (não salva dados)'), findsOneWidget);
-      expect(onEnterCalls, isEmpty);
-    });
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.text('Entrar'), findsOneWidget);
+        expect(find.text('Demo (não salva dados)'), findsOneWidget);
+        expect(onEnterCalls, isEmpty);
+      },
+    );
 
     testWidgets('expõe progresso à semântica (região viva com value)', (
       tester,

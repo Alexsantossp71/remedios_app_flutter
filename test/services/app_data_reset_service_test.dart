@@ -3,7 +3,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:remedios_app_flutter/services/app_data_reset_service.dart';
 import 'package:remedios_app_flutter/services/database_encryption/database_encryption_service.dart'
-    show kEncryptedDatabaseName, kEncryptionStateStorageKey, kLegacyDatabaseName;
+    show
+        kEncryptedDatabaseName,
+        kEncryptionStateStorageKey,
+        kLegacyDatabaseName;
 import 'package:remedios_app_flutter/services/database_key/database_key_service.dart';
 import 'package:remedios_app_flutter/services/database_key/in_memory_database_key_store.dart';
 import 'package:remedios_app_flutter/services/database_service.dart';
@@ -43,7 +46,10 @@ void main() {
       await AppDataResetService.instance.wipeAllDataAndVault();
 
       // Bancos: criptografado (ativo) + legado (pré-migração).
-      expect(deleted, containsAll([kEncryptedDatabaseName, kLegacyDatabaseName]));
+      expect(
+        deleted,
+        containsAll([kEncryptedDatabaseName, kLegacyDatabaseName]),
+      );
       // Cofre: DEK/envelope/espelho apagados — o estado-alvo é needsSetup.
       expect(await keyStore.readKey(), isNull);
       // Metadata de migração removida.
@@ -75,6 +81,28 @@ void main() {
       await DatabaseKeyService.instance.deleteVault();
 
       expect(await keyStore.readKey(), isNull);
+    });
+
+    test('modo demo: nada REAL é tocado — nem bancos, nem cofre', () async {
+      final deleted = <String>[];
+      AppDataResetService.resetInstanceForTesting(
+        databaseDeleter: (name) async => deleted.add(name),
+      );
+      await fakeKey();
+      DatabaseService.enableDemoMode();
+      addTearDown(DatabaseService.disableDemoMode);
+
+      await AppDataResetService.instance.wipeAllDataAndVault();
+
+      // Nem os bancos reais, nem o cofre do dono do aparelho: o visitante
+      // do demo pode nem ter um cofre — apagar aqui destruiria dados de
+      // saúde irrecuperáveis.
+      expect(deleted, isEmpty);
+      expect(await keyStore.readKey(), isNotNull);
+
+      // O que muda: demo desativado e banco demo fechado — a próxima
+      // "Entrar" segue o fluxo real de cofre.
+      expect(DatabaseService.demoMode, isFalse);
     });
   });
 }

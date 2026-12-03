@@ -40,10 +40,14 @@ class WebReminderService {
   Timer? _timer;
   List<PlannedDose> _planned = const [];
   final Set<String> _fired = {};
-  bool _attached = false;
+
+  /// Test-only: força o suporte (no VM o stub da plataforma devolve
+  /// false, então attach seria no-op e o ciclo de vida não é testável).
+  @visibleForTesting
+  static bool? reminderSupportedOverride;
 
   /// O navegador deste acesso suporta Notification API?
-  bool get isSupported => reminderSupported;
+  bool get isSupported => reminderSupportedOverride ?? reminderSupported;
 
   /// A permissão já foi concedida neste navegador?
   bool get isPermissionGranted => reminderPermissionGranted;
@@ -55,9 +59,15 @@ class WebReminderService {
   /// Liga o serviço ao provider. Sem suporte, é no-op. Sem permissão,
   /// ainda assim observa e planeia: assim que o usuário conceder (botão no
   /// Perfil), os avisos começam sem precisar religar nada.
+  ///
+  /// Re-anexa SEMPRE limpo (detach → attach): o bootstrap pode rodar de
+  /// novo no mesmo processo (demo → "Entrar", bloquear cofre →
+  /// desbloquear) e o provider anterior morre com a árvore antiga — sem
+  /// o re-anexo, o timer seguiria disparando lembretes do plano antigo
+  /// (ou de dados de demo) e o provider novo ficaria sem replanejamento.
   void attach(TherapyProvider provider) {
-    if (_attached || !reminderSupported) return;
-    _attached = true;
+    if (!(reminderSupportedOverride ?? reminderSupported)) return;
+    detach();
     _provider = provider;
     provider.addListener(_replan);
     _replan();
@@ -133,7 +143,6 @@ class WebReminderService {
     _timer = null;
     _provider?.removeListener(_replan);
     _provider = null;
-    _attached = false;
     _planned = const [];
     _fired.clear();
   }
@@ -143,4 +152,9 @@ class WebReminderService {
   void dispose() {
     detach();
   }
+
+  /// Para testes: a que provider o serviço está ligado agora (null =
+  /// desligado). A regra do re-anexo é "o último attach vence".
+  @visibleForTesting
+  TherapyProvider? get debugAttachedProvider => _provider;
 }

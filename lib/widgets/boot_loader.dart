@@ -78,6 +78,12 @@ class _BootLoaderState extends State<BootLoader>
   int _percent = 0;
   bool _doneShown = false;
   bool _actionsVisible = false;
+
+  /// Guard de duplo toque: "Entrar" dispara o bootstrap completo (7
+  /// providers, criação de eventos de dose). Um segundo toque durante os
+  /// awaits rodaria TUDO em paralelo — dois TherapyProviders gerando os
+  /// mesmos eventos com UUIDs distintos e gravando doses duplicadas.
+  bool _launching = false;
   bool _reducedMotion = false;
 
   @override
@@ -253,7 +259,12 @@ class _BootLoaderState extends State<BootLoader>
                   if (_actionsVisible) ...[
                     const SizedBox(height: AppSpacing.xl),
                     FilledButton.icon(
-                      onPressed: widget.onEnter,
+                      onPressed: _launching
+                          ? null
+                          : () {
+                              setState(() => _launching = true);
+                              widget.onEnter();
+                            },
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 24,
@@ -274,7 +285,12 @@ class _BootLoaderState extends State<BootLoader>
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
-                      onPressed: widget.onDemo,
+                      onPressed: _launching
+                          ? null
+                          : () {
+                              setState(() => _launching = true);
+                              widget.onDemo();
+                            },
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 24,

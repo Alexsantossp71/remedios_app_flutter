@@ -8,7 +8,13 @@
     <application
         android:label="remedios_app_flutter"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false">
+        <!-- allowBackup=false: o aparelho não deve copiar os bancos do app
+             (nem o backup em texto claro pré-criptografia que a migração
+             pode deixar em documents) para a nuvem do Google — os dados de
+             saúde têm backup controlado pelo usuário (exportar com senha),
+             nunca pelo Auto Backup do sistema. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

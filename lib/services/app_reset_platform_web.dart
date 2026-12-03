@@ -24,3 +24,9 @@ Future<void> clearVaultMarkers() async {
     // Best-effort: metadata não afeta a segurança do estado zerado.
   }
 }
+
+/// WEB: no-op. Os artefatos da migração do nativo (backup em texto claro,
+/// lock/temp) não existem no navegador — a migração web não gera cópia
+/// fora do cofre e os marcadores vivem no localStorage, cobertos por
+/// [clearVaultMarkers].
+Future<void> deleteMigrationArtifacts() async {}

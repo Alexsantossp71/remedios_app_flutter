@@ -54,6 +54,15 @@ class _MainShellState extends State<MainShell>
     RecentRegistriesService.instance.load();
   }
 
+  @override
+  void dispose() {
+    // A shell é desmontada em trocas de árvore reais ("Sair do demo",
+    // "Bloquear cofre", "Apagar meus dados") — sem o dispose o controller
+    // vazava no SchedulerBinding.
+    _tabFade.dispose();
+    super.dispose();
+  }
+
   /// Tela de Registros aberta no espaço de conteúdo (desktop): null mostra
   /// as abas normais; um [RegistryPage] mostra aquela tela com a barra
   /// lateral intacta — mesmo padrão das abas.

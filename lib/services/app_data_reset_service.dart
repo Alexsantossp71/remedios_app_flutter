@@ -6,6 +6,7 @@ import 'database_encryption/database_encryption_service.dart'
     show kEncryptedDatabaseName, kLegacyDatabaseName;
 import 'database_key/database_key_service.dart';
 import 'database_service.dart';
+import 'notification_service.dart';
 import 'web_reminder_service.dart';
 
 /// Apagamento completo do app no aparelho (LGPD + reinício como novo).
@@ -44,6 +45,15 @@ class AppDataResetService {
     _instance = AppDataResetService._(databaseDeleter: databaseDeleter);
   }
 
+  /// Test-only: pula a limpeza de artefatos da migração. O passo resolve
+  /// o diretório de documentos via path_provider — canal de plataforma
+  /// que, sem mock, fica BUFFERED para sempre sob o relógio falso dos
+  /// testes de widget (não é exceção: é silêncio). Mesmo espírito do
+  /// [databaseDeleter] injetável: a lógica de estados (ordem, guard de
+  /// demo, cofre) é testada; o I/O de arquivos não.
+  @visibleForTesting
+  static bool skipMigrationArtifactsForTesting = false;
+
   /// Injetável para testes: recebe os nomes lógicos dos bancos
   /// (criptografado e legado) e apaga-os. Nulo = deleção real por
   /// plataforma.
@@ -67,9 +77,29 @@ class AppDataResetService {
   /// isolada (arquivo já ausente, storage indisponível) não impede as
   /// demais — o estado-alvo é "nada de dados e nada de chaves".
   Future<void> wipeAllDataAndVault() async {
+    // MODO DEMO: o visitante está explorando com um banco em memória e
+    // NADA real é tocado — apagar aqui destruiria o cofre e os bancos
+    // REAIS do dono do aparelho (envelope/espelho no navegador, DEK do
+    // Keystore no Android), que o visitante pode nem ter. O "Apagar meus
+    // dados" no demo apenas encerra a sessão de demonstração: o caller
+    // reinicia no BootLoader e, com demoMode desativado, a próxima
+    // "Entrar" segue o fluxo real de cofre.
+    if (DatabaseService.demoMode) {
+      WebReminderService.instance.detach();
+      await DatabaseService.instance.close();
+      DatabaseService.disableDemoMode();
+      DatabaseService.instance.lastOpenError = null;
+      return;
+    }
+
     // 1. Para os lembretes da sessão antes de derrubar os dados: o timer
     //    periodic dispararia contra o provider antigo durante o reinício.
+    //    E cancela os alarmes NATIVOS agendados (o plugin os persiste
+    //    fora do app, com nome/dosagem no texto): sem o cancelamento, o
+    //    Android seguiria disparando notificações de tratamentos
+    //    excluídos até uma nova sessão re-sincronizar.
     WebReminderService.instance.detach();
+    await NotificationService.instance.cancelAllScheduled();
 
     // 2. Fecha a conexão aberta (obrigatório antes de deletar o storage).
     await DatabaseService.instance.close();
@@ -83,7 +113,12 @@ class AppDataResetService {
     //    desta linha o estado do key store volta a needsSetup.
     await DatabaseKeyService.instance.deleteVault();
 
-    // 5. Metadata de migração (best-effort).
+    // 5. Metadata de migração + artefatos que a migração deixou no disco
+    //    (em especial o backup em texto claro do banco legado no nativo —
+    //    um resíduo completo dos dados que o apagamento precisa levar).
     await clearVaultMarkers();
+    if (!skipMigrationArtifactsForTesting) {
+      await deleteMigrationArtifacts();
+    }
   }
 }

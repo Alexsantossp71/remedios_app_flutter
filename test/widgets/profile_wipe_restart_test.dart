@@ -45,6 +45,16 @@ void main() {
   setUp(() async {
     await initializeDateFormatting('pt_BR');
     await setupTestDatabase();
+
+    // A limpeza de artefatos da migração usa path_provider — canal de
+    // plataforma que fica BUFFERED para sempre sob o relógio falso (não é
+    // exceção, é silêncio). Os testes de widget cobrem a lógica do wipe
+    // (ordem, cofre, reinício); o I/O de arquivos não roda aqui.
+    AppDataResetService.skipMigrationArtifactsForTesting = true;
+    addTearDown(
+      () => AppDataResetService.skipMigrationArtifactsForTesting = false,
+    );
+
     provider = UserProfileProvider();
     await provider.initialize();
 
@@ -89,11 +99,16 @@ void main() {
 
       await tester.tap(find.text('Apagar tudo'));
       await tester.pump();
-      // runAsync: o close() do SQLite FFI precisa de zona real para
-      // completar (mesma técnica de profile_autosave_test.dart).
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
+      // runAsync: o wipe precisa de zona real — além do close() do SQLite
+      // FFI, o passo de artefatos da migração (deleteMigrationArtifacts)
+      // faz I/O de arquivos real (lock/temp + backup pré-criptografia),
+      // que nunca completa sob o relógio falso. Espera até o reinício.
+      await tester.runAsync(() async {
+        final deadline = DateTime.now().add(const Duration(seconds: 10));
+        while (!restarted && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+      });
       await tester.pumpAndSettle();
 
       // Reinício disparado (produção: BootLoader — usuário como novo).

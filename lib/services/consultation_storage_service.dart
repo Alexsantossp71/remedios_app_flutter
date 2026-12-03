@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/consultation.dart';
 import 'database_service.dart';
+import 'database_upsert.dart';
 
 class ConsultationStorageService {
   final DatabaseService _dbService;
@@ -39,28 +40,34 @@ class ConsultationStorageService {
 
   Future<void> saveConsultation(Consultation consultation) async {
     final db = await _dbService.database;
-    final nowIso = DateTime.now().toUtc().toIso8601String();
-
-    await db.insert('consultations', {
-      'id': consultation.id,
-      'doctor_id': consultation.doctorId,
-      'date': consultation.date.toUtc().toIso8601String(),
-      'title': consultation.title,
-      'notes': consultation.notes,
-      'status': consultation.status,
-      'return_date': consultation.returnDate?.toUtc().toIso8601String(),
-      'created_at': nowIso,
-      'updated_at': nowIso,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await _upsertConsultation(db, consultation);
   }
 
   Future<void> saveConsultations(List<Consultation> consultations) async {
     final db = await _dbService.database;
-    final batch = db.batch();
-    final nowIso = DateTime.now().toUtc().toIso8601String();
+    await db.transaction((txn) async {
+      for (final consultation in consultations) {
+        await _upsertConsultation(txn, consultation);
+      }
+    });
+  }
 
-    for (final consultation in consultations) {
-      batch.insert('consultations', {
+  /// Upsert SEM `ConflictAlgorithm.replace`: com a FK de cascata ativa e
+  /// para preservar o `created_at` original. Também grava `completed_at`,
+  /// que o caminho antigo LIA mas nunca ESCREVIA — a data de realização
+  /// de uma consulta virava null a cada re-save. Veja
+  /// `database_upsert.dart`.
+  Future<void> _upsertConsultation(
+    DatabaseExecutor db,
+    Consultation consultation,
+  ) async {
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    await upsertPreservingChildren(
+      db,
+      'consultations',
+      idColumn: 'id',
+      id: consultation.id,
+      values: {
         'id': consultation.id,
         'doctor_id': consultation.doctorId,
         'date': consultation.date.toUtc().toIso8601String(),
@@ -68,11 +75,11 @@ class ConsultationStorageService {
         'notes': consultation.notes,
         'status': consultation.status,
         'return_date': consultation.returnDate?.toUtc().toIso8601String(),
-        'created_at': nowIso,
+        'completed_at': consultation.completedAt?.toUtc().toIso8601String(),
         'updated_at': nowIso,
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
-    }
-    await batch.commit(noResult: true);
+      },
+      createdAtColumn: 'created_at',
+    );
   }
 
   Future<void> deleteConsultation(String id) async {

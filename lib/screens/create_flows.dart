@@ -386,9 +386,25 @@ Future<void> createLabResultManually(BuildContext context) async {
   showAppSnackBar(context, 'Laudo salvo.', type: AppSnackType.success);
 }
 
+/// Texto LGPD do fluxo de laudo: como nos demais, a imagem sai do
+/// aparelho antes da leitura — consentimento específico obrigatório.
+const String labResultConsentText =
+    'Para ler o laudo, a imagem é enviada ao nosso servidor e a IA '
+    'transcreve os valores impressos para você conferir. Essa opção usa '
+    'a internet; o preenchimento manual não envia nada.';
+
 /// Foto do laudo: a IA transcreve os valores impressos e a folha de revisão
 /// abre preenchida para conferência.
 Future<void> createLabResultFromPhoto(BuildContext context) async {
+  // LGPD: consentimento específico ANTES do seletor — o laudo é dado
+  // sensível (nome do paciente/laboratório na imagem) e o fluxo irmão de
+  // receita já exigia; este estava enviando a foto sem perguntar.
+  final consented = await ensureImageReadingConsent(
+    context,
+    explanation: labResultConsentText,
+  );
+  if (!consented || !context.mounted) return;
+
   final source = await pickReadingImageSource(
     context,
     cameraLabel: 'Tirar foto do laudo',

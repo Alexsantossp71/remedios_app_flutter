@@ -89,6 +89,16 @@ class LabResultsScreen extends StatelessWidget {
               sliver: SliverToBoxAdapter(
                 child: Row(
                   children: [
+                    // Mobile abre esta tela como rota de página inteira
+                    // (openRegistryScreen) — sem AppBar, sem seta de voltar:
+                    // era um beco de navegação. No shell desktop não há o
+                    // que desempilhar e o botão nem aparece.
+                    if (Navigator.of(context).canPop())
+                      IconButton(
+                        tooltip: 'Voltar',
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

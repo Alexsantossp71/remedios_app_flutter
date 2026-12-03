@@ -10,13 +10,16 @@ import '../models/emergency_contact.dart';
 import '../models/user_profile.dart';
 import '../providers/consultation_provider.dart';
 import '../providers/doctor_provider.dart';
+import '../providers/exam_provider.dart';
 import '../providers/health_plan_provider.dart';
+import '../providers/lab_result_provider.dart';
 import '../providers/therapy_provider.dart';
 import '../providers/user_profile_provider.dart';
 import '../services/app_data_reset_service.dart';
 import '../services/backup_file.dart';
 import '../services/backup_crypto_service.dart';
 import '../services/backup_service.dart';
+import '../services/database_service.dart';
 import '../services/notification_service.dart';
 import '../services/web_reminder_service.dart';
 import '../widgets/app_snack_bar.dart';
@@ -300,7 +303,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   /// Restaura um backup .json escolhido pelo usuário, substituindo todos
-  /// os dados atuais, e recarrega os cinco providers.
+  /// os dados atuais, e recarrega os sete providers (o backup cobre as
+  /// 10 tabelas — sem os providers de Exames e Laudos, as duas telas
+  /// seguiam mostrando os dados PRÉ-restauração até reiniciar o app).
   Future<void> _restoreBackup() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -359,17 +364,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final summary = await BackupService.instance.restore(envelope);
       if (!mounted) return;
 
-      // Captura os cinco providers antes dos awaits (BuildContext não
+      // Captura os sete providers antes dos awaits (BuildContext não
       // atravessa gaps assíncronos) e recarrega a partir do banco restaurado.
       final therapy = context.read<TherapyProvider>();
       final doctor = context.read<DoctorProvider>();
       final consultation = context.read<ConsultationProvider>();
       final healthPlan = context.read<HealthPlanProvider>();
+      final exam = context.read<ExamProvider>();
+      final labResult = context.read<LabResultProvider>();
       final userProfile = context.read<UserProfileProvider>();
       await therapy.initialize();
       await doctor.initialize();
       await consultation.initialize();
       await healthPlan.initialize();
+      await exam.initialize();
+      await labResult.initialize();
       await userProfile.initialize();
       if (!mounted) return;
       setState(() {
@@ -513,140 +522,148 @@ class _ProfileScreenState extends State<ProfileScreen> {
             key: _formKey,
             child: Scrollbar(
               child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
-          children: [
-            Text(
-              'Meu Perfil',
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              'Seus dados de saúde, sempre à mão.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            // Cartão de emergência ao vivo: reflete o que está no formulário
-            // agora (não só o que já foi salvo) — alergia adicionada aparece
-            // no cartão no mesmo instante. Aparece desde o primeiro uso
-            // quando o usuário começa a preencher dados de emergência.
-            if (profile != null ||
-                _tipoSanguineo != null ||
-                _alergias.isNotEmpty ||
-                _condicoesCronicas.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              EmergencyCard(
-                tipoSanguineo: _tipoSanguineo,
-                alergias: _alergias,
-                condicoesCronicas: _condicoesCronicas,
-                contacts: contacts,
-              ),
-            ],
-            const SizedBox(height: 20),
-            const SectionHeader(title: 'Dados pessoais'),
-            const SizedBox(height: 10),
-            ProfileFormCard(
-              nomeFieldKey: _nomeFieldKey,
-              nomeController: _nomeController,
-              cpfFieldKey: _cpfFieldKey,
-              cpfController: _cpfController,
-              telefoneFieldKey: _telefoneFieldKey,
-              telefoneController: _telefoneController,
-              pesoFieldKey: _pesoFieldKey,
-              pesoController: _pesoController,
-              alturaFieldKey: _alturaFieldKey,
-              alturaController: _alturaController,
-              observacoesController: _observacoesController,
-              dataNascimento: _dataNascimento,
-              tipoSanguineo: _tipoSanguineo,
-              alergias: _alergias,
-              condicoesCronicas: _condicoesCronicas,
-              consentGranted: _consentGranted,
-              consentAt: _consentAt,
-              onTipoSanguineoChanged: (value) {
-                setState(() => _tipoSanguineo = value);
-                _scheduleEmergencyAutosave();
-              },
-              onAlergiasChanged: (values) {
-                setState(() => _alergias = values);
-                _scheduleEmergencyAutosave();
-              },
-              onCondicoesCronicasChanged: (values) {
-                setState(() => _condicoesCronicas = values);
-                _scheduleEmergencyAutosave();
-              },
-              onConsentChanged: (value) {
-                setState(() => _consentGranted = value ?? false);
-              },
-              onSelectBirthDate: _selectBirthDate,
-              onSave: _saveProfile,
-              onInvalidField: (fieldKey) => _firstInvalidFieldKey ??= fieldKey,
-              validateCpf: _validateCpf,
-              validateTelefone: _validateTelefone,
-              validatePeso: _validatePeso,
-              validateAltura: _validateAltura,
-              // Contatos de emergência logo depois de Observações —
-              // dentro do cartão "Dados pessoais", antes do consentimento
-              // e do botão salvar (pedido do usuário).
-              emergencyContacts: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 100),
                 children: [
                   Text(
-                    'Contatos de emergência',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    'Meu Perfil',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
+                  const SizedBox(height: 5),
+                  Text(
+                    'Seus dados de saúde, sempre à mão.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  // Cartão de emergência ao vivo: reflete o que está no formulário
+                  // agora (não só o que já foi salvo) — alergia adicionada aparece
+                  // no cartão no mesmo instante. Aparece desde o primeiro uso
+                  // quando o usuário começa a preencher dados de emergência.
+                  if (profile != null ||
+                      _tipoSanguineo != null ||
+                      _alergias.isNotEmpty ||
+                      _condicoesCronicas.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    EmergencyCard(
+                      tipoSanguineo: _tipoSanguineo,
+                      alergias: _alergias,
+                      condicoesCronicas: _condicoesCronicas,
+                      contacts: contacts,
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  const SectionHeader(title: 'Dados pessoais'),
                   const SizedBox(height: 10),
-                  EmergencyContactsCard(
-                    contacts: contacts,
-                    isDark: Theme.of(context).brightness == Brightness.dark,
-                    onAdd: () => _editContact(),
-                    onEdit: (contact) => _editContact(contact),
-                    onRemove: (contact) => _removeContact(contact),
+                  ProfileFormCard(
+                    nomeFieldKey: _nomeFieldKey,
+                    nomeController: _nomeController,
+                    cpfFieldKey: _cpfFieldKey,
+                    cpfController: _cpfController,
+                    telefoneFieldKey: _telefoneFieldKey,
+                    telefoneController: _telefoneController,
+                    pesoFieldKey: _pesoFieldKey,
+                    pesoController: _pesoController,
+                    alturaFieldKey: _alturaFieldKey,
+                    alturaController: _alturaController,
+                    observacoesController: _observacoesController,
+                    dataNascimento: _dataNascimento,
+                    tipoSanguineo: _tipoSanguineo,
+                    alergias: _alergias,
+                    condicoesCronicas: _condicoesCronicas,
+                    consentGranted: _consentGranted,
+                    consentAt: _consentAt,
+                    onTipoSanguineoChanged: (value) {
+                      setState(() => _tipoSanguineo = value);
+                      _scheduleEmergencyAutosave();
+                    },
+                    onAlergiasChanged: (values) {
+                      setState(() => _alergias = values);
+                      _scheduleEmergencyAutosave();
+                    },
+                    onCondicoesCronicasChanged: (values) {
+                      setState(() => _condicoesCronicas = values);
+                      _scheduleEmergencyAutosave();
+                    },
+                    onConsentChanged: (value) {
+                      setState(() => _consentGranted = value ?? false);
+                    },
+                    onSelectBirthDate: _selectBirthDate,
+                    onSave: _saveProfile,
+                    onInvalidField: (fieldKey) =>
+                        _firstInvalidFieldKey ??= fieldKey,
+                    validateCpf: _validateCpf,
+                    validateTelefone: _validateTelefone,
+                    validatePeso: _validatePeso,
+                    validateAltura: _validateAltura,
+                    // Contatos de emergência logo depois de Observações —
+                    // dentro do cartão "Dados pessoais", antes do consentimento
+                    // e do botão salvar (pedido do usuário).
+                    emergencyContacts: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Contatos de emergência',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 10),
+                        EmergencyContactsCard(
+                          contacts: contacts,
+                          isDark:
+                              Theme.of(context).brightness == Brightness.dark,
+                          onAdd: () => _editContact(),
+                          onEdit: (contact) => _editContact(contact),
+                          onRemove: (contact) => _removeContact(contact),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const SectionHeader(title: 'Meus cadastros'),
+                  const SizedBox(height: 10),
+                  const ProfileRegistryCard(),
+                  const SizedBox(height: 20),
+                  if (WebReminderService.instance.isSupported) ...[
+                    const SectionHeader(title: 'Lembretes no navegador'),
+                    const SizedBox(height: 10),
+                    WebReminderCard(),
+                    const SizedBox(height: 20),
+                  ],
+                  const SectionHeader(title: 'Backup e restauração'),
+                  const SizedBox(height: 10),
+                  ProfileBackupCard(
+                    busy: _backupBusy,
+                    onExport: _exportBackup,
+                    onRestore: _restoreBackup,
+                  ),
+                  const SizedBox(height: 20),
+                  // O card "Apagar meus dados" não existe no modo demo: o
+                  // visitante está num banco em memória e a ação não tem alvo
+                  // real aqui — o wipe de verdade só faz sentido com o cofre
+                  // criptográfico do dono do aparelho (o serviço também protege
+                  // por guard, como defesa em profundidade).
+                  if (!DatabaseService.demoMode) ...[
+                    const SectionHeader(title: 'Dados e privacidade'),
+                    const SizedBox(height: 10),
+                    ProfilePrivacyCard(onDeleteAll: _confirmDeleteAllData),
+                    const SizedBox(height: 18),
+                  ],
+                  Center(
+                    child: Text(
+                      'Remédio na Hora v3.0',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.outline,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
-            const SectionHeader(title: 'Meus cadastros'),
-            const SizedBox(height: 10),
-            const ProfileRegistryCard(),
-            const SizedBox(height: 20),
-            if (WebReminderService.instance.isSupported) ...[
-              const SectionHeader(title: 'Lembretes no navegador'),
-              const SizedBox(height: 10),
-              WebReminderCard(),
-              const SizedBox(height: 20),
-            ],
-            const SectionHeader(title: 'Backup e restauração'),
-            const SizedBox(height: 10),
-            ProfileBackupCard(
-              busy: _backupBusy,
-              onExport: _exportBackup,
-              onRestore: _restoreBackup,
-            ),
-            const SizedBox(height: 20),
-            const SectionHeader(title: 'Dados e privacidade'),
-            const SizedBox(height: 10),
-            ProfilePrivacyCard(onDeleteAll: _confirmDeleteAllData),
-            const SizedBox(height: 18),
-            Center(
-              child: Text(
-                'Remédio na Hora v3.0',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.outline,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
-        ),
-      ),
       ),
     );
   }
@@ -750,9 +767,8 @@ class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
                   labelText: 'Confirme a senha',
                   errorMaxLines: 3,
                 ),
-                validator: (value) => value != _password.text
-                    ? 'As senhas não coincidem.'
-                    : null,
+                validator: (value) =>
+                    value != _password.text ? 'As senhas não coincidem.' : null,
               ),
             ],
           ],

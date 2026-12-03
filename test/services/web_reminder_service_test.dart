@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:remedios_app_flutter/providers/therapy_provider.dart';
 import 'package:remedios_app_flutter/services/dose_notification_planner.dart';
 import 'package:remedios_app_flutter/services/web_reminder_service.dart';
 
@@ -103,6 +104,52 @@ void main() {
         notificationId: 1,
       );
       expect(WebReminderService.keyOf(a), WebReminderService.keyOf(b));
+    });
+  });
+
+  group('WebReminderService.attach — ciclo de vida', () {
+    setUp(() {
+      // VM: o stub da plataforma devolve false — o override habilita o
+      // teste do ciclo attach/detach.
+      WebReminderService.reminderSupportedOverride = true;
+    });
+
+    tearDown(() {
+      WebReminderService.instance.dispose();
+      WebReminderService.reminderSupportedOverride = null;
+    });
+
+    test('attach re-anexa ao provider novo em bootstrap duplo', () {
+      final service = WebReminderService.instance;
+      final demoProvider = TherapyProvider();
+      final realProvider = TherapyProvider();
+
+      service.attach(demoProvider);
+      expect(service.debugAttachedProvider, same(demoProvider));
+
+      // Segundo bootstrap (demo → Entrar, bloqueio → desbloqueio): o
+      // provider antigo morre com a árvore — o serviço tem que trocar.
+      // O guard antigo de `_attached` ignorava o segundo attach e o
+      // serviço ficava preso ao provider morto.
+      service.attach(realProvider);
+      expect(service.debugAttachedProvider, same(realProvider));
+    });
+
+    test('detach desliga o serviço (provider null, sem plano)', () {
+      final service = WebReminderService.instance;
+      service.attach(TherapyProvider());
+      expect(service.debugAttachedProvider, isNotNull);
+
+      service.detach();
+      expect(service.debugAttachedProvider, isNull);
+    });
+
+    test('sem suporte da plataforma, attach é no-op', () {
+      WebReminderService.reminderSupportedOverride = false;
+      final service = WebReminderService.instance;
+
+      service.attach(TherapyProvider());
+      expect(service.debugAttachedProvider, isNull);
     });
   });
 }

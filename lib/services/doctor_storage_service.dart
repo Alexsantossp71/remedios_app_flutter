@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../models/doctor.dart';
 import 'database_service.dart';
+import 'database_upsert.dart';
 
 class DoctorStorageService {
   final DatabaseService _dbService;
@@ -38,38 +39,30 @@ class DoctorStorageService {
 
   Future<void> saveDoctor(Doctor doctor) async {
     final db = await _dbService.database;
-    final nowIso = DateTime.now().toUtc().toIso8601String();
-
-    await db.insert('doctors', {
-      'id': doctor.id,
-      'name': doctor.name,
-      'specialty': doctor.specialty,
-      'crm': doctor.crm,
-      'crm_state': doctor.crmState,
-      'phone': doctor.phone,
-      'email': doctor.email,
-      'clinic': doctor.clinic,
-      'street': doctor.street,
-      'number': doctor.number,
-      'complement': doctor.complement,
-      'neighborhood': doctor.neighborhood,
-      'city': doctor.city,
-      'state': doctor.state,
-      'postal_code': doctor.postalCode,
-      'health_plans': doctor.healthPlans,
-      'notes': doctor.notes,
-      'created_at': nowIso,
-      'updated_at': nowIso,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await _upsertDoctor(db, doctor);
   }
 
   Future<void> saveDoctors(List<Doctor> doctors) async {
     final db = await _dbService.database;
-    final batch = db.batch();
-    final nowIso = DateTime.now().toUtc().toIso8601String();
+    await db.transaction((txn) async {
+      for (final doctor in doctors) {
+        await _upsertDoctor(txn, doctor);
+      }
+    });
+  }
 
-    for (final doctor in doctors) {
-      batch.insert('doctors', {
+  /// Upsert SEM `ConflictAlgorithm.replace`: com a FK de cascata
+  /// (consultations → doctors), o replace deletava a linha do médico e
+  /// apagava TODAS as consultas dele a cada edição. Veja
+  /// `database_upsert.dart`.
+  Future<void> _upsertDoctor(DatabaseExecutor db, Doctor doctor) async {
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    await upsertPreservingChildren(
+      db,
+      'doctors',
+      idColumn: 'id',
+      id: doctor.id,
+      values: {
         'id': doctor.id,
         'name': doctor.name,
         'specialty': doctor.specialty,
@@ -87,11 +80,10 @@ class DoctorStorageService {
         'postal_code': doctor.postalCode,
         'health_plans': doctor.healthPlans,
         'notes': doctor.notes,
-        'created_at': nowIso,
         'updated_at': nowIso,
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
-    }
-    await batch.commit(noResult: true);
+      },
+      createdAtColumn: 'created_at',
+    );
   }
 
   Future<void> deleteDoctor(String id) async {

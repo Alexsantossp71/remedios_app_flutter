@@ -96,18 +96,20 @@ class PrivacyNoticeCard extends StatelessWidget {
             'Recursos conectados',
             'recursos de inteligência artificial (IA) são opcionais. Ao '
                 'usá-los, o necessário para responder pode ser enviado '
-                'pela internet ao servidor do projeto e ao serviço de IA '
-                'usado hoje (NVIDIA): nomes de remédios, doses, instruções '
-                'e, em alguns casos, fotos de documentos de saúde. Envie '
-                'só o que for preciso. A leitura de cartão por OCR também '
-                'envia a foto ao servidor do projeto — confira o resultado '
-                'antes de salvar.',
+                'pela internet ao servidor do projeto e aos serviços de '
+                'IA contratados por ele (hoje: NVIDIA, Groq e '
+                'Pollinations): nomes de remédios, doses, instruções e, '
+                'em alguns casos, fotos de documentos de saúde. Envie só '
+                'o que for preciso. A leitura de cartão por OCR acontece '
+                'no servidor do projeto, e a busca de endereço por CEP '
+                'consulta o ViaCEP — confira o resultado antes de salvar.',
           ),
           row(
             'Backup e compartilhamento',
-            'o arquivo de backup é aberto e legível, e o app não o '
-                'protege com senha automaticamente. Guarde em local seguro '
-                'e não compartilhe. O cartão de emergência também traz '
+            'o arquivo de backup sai sempre criptografado com a senha '
+                'que você escolhe no app — sem a senha, o conteúdo é '
+                'irrecuperável. Guarde arquivo e senha em lugar seguro e '
+                'não compartilhe. O cartão de emergência também traz '
                 'dados pessoais quando você escolhe compartilhá-lo.',
           ),
           row(
@@ -117,8 +119,10 @@ class PrivacyNoticeCard extends StatelessWidget {
                 'usados. Para apagar tudo daqui, use “Apagar meus dados” '
                 'na seção Dados e privacidade — o app volta a ser como '
                 'numa primeira instalação, e a senha do cofre também é '
-                'apagada. Isso não apaga cópias que você já exportou nem '
-                'o que já foi enviado a serviços externos.',
+                'apagada (preferências do site, como a decisão sobre '
+                'cookies e a ordem de registros acessados, ficam). Isso '
+                'não apaga cópias que você já exportou nem o que já foi '
+                'enviado a serviços externos.',
           ),
         ],
       ),

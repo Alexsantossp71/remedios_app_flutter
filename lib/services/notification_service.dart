@@ -120,4 +120,18 @@ class NotificationService {
       debugPrint('[NotificationService] sync falhou: $error');
     }
   }
+
+  /// Cancela TODOS os alarmes agendados (o plugin persiste os alarmes
+  /// fora do app: nome e dosagem ficam no texto). Chamado pelo
+  /// apagamento completo de dados — sem isso, o Android continuaria
+  /// disparando notificações de tela cheia de tratamentos já excluídos
+  /// até que uma nova sessão re-sincronizasse. Best-effort.
+  Future<void> cancelAllScheduled() async {
+    if (kIsWeb || !_ready) return;
+    try {
+      await _plugin.cancelAll();
+    } on PlatformException catch (error) {
+      debugPrint('[NotificationService] cancelAll falhou: $error');
+    }
+  }
 }
