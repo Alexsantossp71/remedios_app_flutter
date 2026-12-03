@@ -8,6 +8,19 @@ export type ProviderId = 'pollinations' | 'nvidia' | 'groq';
 
 export type Medication = { name: string; dosage: string };
 
+/// Medicamento no formato do consultor de horários (espelho de
+/// AiScheduleMed em lib/services/ai/ai_models.dart). O id é estável e é
+/// referenciado na resposta do modelo; `times` são 'HH:MM'.
+export type ScheduleMedication = {
+  id: string;
+  name: string;
+  dosage: string;
+  instructions: string;
+  times: string[];
+  frequencyDays: number;
+  continuous: boolean;
+};
+
 /// Configuração de um provedor na cadeia de fallback. A ordem da cadeia é
 /// definida pelo backend (spec 7.1) — o cliente Flutter nunca escolhe.
 export interface ProviderConfig {

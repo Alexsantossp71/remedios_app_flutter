@@ -11,6 +11,9 @@
   "functions": {
     "api/ai-interactions.ts": {
       "maxDuration": 60
+    },
+    "api/ai-schedule.ts": {
+      "maxDuration": 60
     }
   }
 }

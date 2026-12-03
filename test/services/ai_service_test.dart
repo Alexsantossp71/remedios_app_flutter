@@ -443,29 +443,42 @@ void main() {
       expect(guide.commonSideEffects, ['Tontura']);
     });
 
-    test('suggestSchedule manda data block e sanitiza resposta', () async {
+    test('suggestSchedule manda medicamentos para a API da Vercel e sanitiza resposta', () async {
       final service = serviceWith(
         FakeAiClient((request) async {
+          expect(request.url.path, '/api/ai-schedule');
+          expect(
+            request.headers.entries.any(
+              (entry) =>
+                  entry.key.toLowerCase() == 'x-app-token' &&
+                  entry.value == 'remedios-na-hora-app-v1',
+            ),
+            isTrue,
+          );
           final body = jsonDecode(request.body) as Map<String, dynamic>;
-          final content = body['messages'][0]['content'] as String;
-          expect(content, contains('[t1]'));
-          expect(content, contains('horários atuais: 08:00'));
-          // Regressão 12/2026: o timeout de 9 s cortava o Flash (agora
-          // raciocina ~8 s mesmo com low) antes de qualquer resposta.
-          expect(body['reasoning_effort'], 'low');
-          return chat(
+          final medications = body['medications'] as List<dynamic>;
+          expect(medications.length, 1);
+          final med = medications[0] as Map<String, dynamic>;
+          expect(med['id'], 't1');
+          expect(med['name'], 'Losartana');
+          expect(med['times'], ['08:00']);
+          expect(med['frequencyDays'], 1);
+          expect(med['continuous'], isTrue);
+          // O prompt e a cadeia de provedores (com reasoning_effort low)
+          // agora são definidos no backend — o corpo NÃO leva mais o
+          // formato OpenAI nem parâmetros de modelo.
+          expect(body.containsKey('messages'), isFalse);
+          expect(body.containsKey('reasoning_effort'), isFalse);
+          return http.Response(
             jsonEncode({
-              'summary': 'Sem mudança segura.',
-              'suggestions': [
-                {
-                  'medicationId': 't1',
-                  'medicationName': 'Losartana',
-                  'suggestedTimes': ['08:00'],
-                  'reason': 'Mantenha.',
-                  'warnings': [],
-                },
-              ],
+              'content': ' ```json\n{"summary":"Sem mudança segura.",'
+                  '"suggestions":[{"medicationId":"t1",'
+                  '"medicationName":"Losartana","suggestedTimes":'
+                  '["08:00"],"reason":"Mantenha.","warnings":[]}]}\n``` ',
+              'provider': 'pollinations',
             }),
+            200,
+            headers: {'content-type': 'application/json'},
           );
         }),
       );
@@ -473,17 +486,18 @@ void main() {
       final advice = await service.suggestSchedule([
         treatment('t1', 'Losartana'),
       ]);
+      expect(advice.summary, 'Sem mudança segura.');
       expect(advice.suggestions.first.changed, isFalse);
     });
 
-    test('kScheduleRequestTimeout cobre a latência real do Flash (>= 45 s)',
-        () async {
-      // Regressão 12/2026: com 25 s por modelo, o glm (13-26 s medidos no
-      // prompt real) abortava na maioria das chamadas e o consultor caía
-      // no fallback até morrer em "sem conteúdo válido".
+    test('vercelAiRequestTimeout cobre a cadeia do backend (>= 55 s)', () async {
+      // Regressão 12/2026: a cadeia server-side orçamenta 18 + 30 + 10 =
+      // 58 s (Pollinations → NVIDIA → Groq); o teto do cliente precisa
+      // ficar próximo disso para não abortar chamadas que ainda estão
+      // dentro do orçamento do servidor.
       expect(
-        kScheduleRequestTimeout.inSeconds,
-        greaterThanOrEqualTo(45),
+        AiProxyClient.vercelAiRequestTimeout.inSeconds,
+        greaterThanOrEqualTo(55),
       );
     });
 

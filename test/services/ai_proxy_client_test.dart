@@ -43,6 +43,25 @@ http.Response _chatContent(String content, {int status = 200}) => _json({
 }, status: status);
 
 void main() {
+  /// Dispara [call] contra um cliente que responde [body] com HTTP [status]
+  /// e devolve a AiException capturada — usado nos grupos da API da Vercel.
+  Future<AiException> captureVercelError(
+    String body,
+    int status,
+    Future<void> Function(AiProxyClient proxy) call,
+  ) async {
+    final client = RecordingClient((request) async {
+      return http.Response(body, status, headers: {'content-type': 'application/json'});
+    });
+    final proxy = AiProxyClient(client: client, isWebOverride: false);
+    try {
+      await call(proxy);
+    } on AiException catch (error) {
+      return error;
+    }
+    fail('deveria ter lançado AiException');
+  }
+
   group('AiProxyClient — rotas do Worker', () {
     test('chat e catálogo usam os paths /v1/ reais do Worker', () async {
       // O Worker só aceita '/v1/chat/completions' (POST) e '/v1/models'
@@ -354,21 +373,14 @@ void main() {
   });
 
   group('AiProxyClient — checagem de interações (API Vercel)', () {
-    Future<AiException> capture502(String body) async {
-      final client = RecordingClient((request) async {
-        return http.Response(body, 502, headers: {'content-type': 'application/json'});
-      });
-      final proxy = AiProxyClient(client: client, isWebOverride: false);
-      try {
-        await proxy.interactionsCompletion([
-          {'name': 'A', 'dosage': '1mg'},
-          {'name': 'B', 'dosage': '2mg'},
-        ]);
-      } on AiException catch (error) {
-        return error;
-      }
-      fail('deveria ter lançado AiException');
-    }
+    Future<AiException> capture502(String body) => captureVercelError(
+          body,
+          502,
+          (proxy) => proxy.interactionsCompletion([
+            {'name': 'A', 'dosage': '1mg'},
+            {'name': 'B', 'dosage': '2mg'},
+          ]),
+        );
 
     test('502 lista os provedores reportados pelo backend (com Groq)', () async {
       // Regressão 12/2026: a cadeia do backend ganhou Groq como 3º provedor;
@@ -428,6 +440,89 @@ void main() {
       expect(request.headers['x-app-token'], appToken);
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       expect(body['medications'], hasLength(2));
+    });
+  });
+
+  group('AiProxyClient — consultor de horários (API Vercel)', () {
+    List<Map<String, dynamic>> meds() => [
+      {
+        'id': 't1',
+        'name': 'Losartana',
+        'dosage': '50mg',
+        'instructions': '',
+        'times': ['08:00'],
+        'frequencyDays': 1,
+        'continuous': true,
+      },
+    ];
+
+    test('envia medications e X-App-Token para /api/ai-schedule', () async {
+      final client = RecordingClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'content': '{"summary":"ok","suggestions":[]}',
+            'provider': 'nvidia',
+          }),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      final proxy = AiProxyClient(client: client, isWebOverride: false);
+      final content = await proxy.scheduleCompletion(meds());
+      expect(content, '{"summary":"ok","suggestions":[]}');
+      final request = client.requests.single;
+      expect(
+        request.url.toString(),
+        'https://remedios-app-flutter.vercel.app/api/ai-schedule',
+      );
+      expect(request.headers['x-app-token'], appToken);
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      expect(body['medications'], hasLength(1));
+      expect((body['medications'] as List).first, isA<Map>());
+    });
+
+    test('502 lista os provedores reportados (mesma mensagem das interações)', () async {
+      final error = await captureVercelError(
+        jsonEncode({
+          'error': 'ai_providers_unavailable',
+          'providers': {
+            'pollinations': 'http_400:model_not_found',
+            'nvidia': 'timeout:AbortError',
+            'groq': 'http_503:down',
+          },
+        }),
+        502,
+        (proxy) => proxy.scheduleCompletion(meds()),
+      );
+      expect(error.status, 502);
+      expect(error.message, contains('Pollinations: http_400:model_not_found'));
+      expect(error.message, contains('NVIDIA: timeout:AbortError'));
+      expect(error.message, contains('Groq: http_503:down'));
+    });
+
+    test('429 e 503 usam as mensagens amigáveis do contrato', () async {
+      final rateLimited = await captureVercelError(
+        jsonEncode({'error': 'rate_limited'}),
+        429,
+        (proxy) => proxy.scheduleCompletion(meds()),
+      );
+      expect(rateLimited.message, contains('Limite de análises'));
+
+      final notConfigured = await captureVercelError(
+        jsonEncode({'error': 'ai_provider_not_configured'}),
+        503,
+        (proxy) => proxy.scheduleCompletion(meds()),
+      );
+      expect(notConfigured.message, contains('ainda não está configurado'));
+    });
+
+    test('200 sem content devolve mensagem de resposta inválida', () async {
+      final error = await captureVercelError(
+        jsonEncode({'provider': 'nvidia'}),
+        200,
+        (proxy) => proxy.scheduleCompletion(meds()),
+      );
+      expect(error.message, contains('resposta inválida'));
     });
   });
 }

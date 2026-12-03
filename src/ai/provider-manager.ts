@@ -53,11 +53,15 @@ export async function runProviderChain(request: ChainRequest): Promise<ChainResu
   return { status: 'failed', errors };
 }
 
-/// Monta a cadeia de interações a partir do ambiente (spec 6.1: a ordem é
-/// configurável exclusivamente no backend, via env vars de modelo). Provedor
-/// sem chave entra fora da cadeia — sem chave não há chamada possível.
-export function resolveInteractionsProviders(
+/// Base comum da cadeia (spec 7.1): a ordem Pollinations → NVIDIA → Groq é
+/// SEMPRE a mesma; modelos e o parâmetro de raciocínio são resolvidos por
+/// operação via env (`<PROVEDOR>_<OPERAÇÃO>_MODEL`) com defaults idênticos
+/// aos que a conta NVIDIA mantém no catálogo. Provedor sem chave fica fora
+/// da cadeia — sem chave não há chamada possível.
+function buildChain(
   env: NodeJS.ProcessEnv,
+  op: 'INTERACTIONS' | 'SCHEDULE',
+  nvidiaReasoningEffort?: 'low',
 ): ProviderConfig[] {
   const chain: ProviderConfig[] = [];
   if (env['POLLINATIONS_API_KEY']) {
@@ -65,7 +69,7 @@ export function resolveInteractionsProviders(
       id: 'pollinations',
       url: 'https://gen.pollinations.ai/v1/chat/completions',
       key: env['POLLINATIONS_API_KEY'],
-      model: env['POLLINATIONS_INTERACTIONS_MODEL'] || 'deepseek/deepseek-v4-flash',
+      model: env[`POLLINATIONS_${op}_MODEL`] || 'deepseek/deepseek-v4-flash',
       timeoutMs: 18_000,
     });
   }
@@ -74,9 +78,9 @@ export function resolveInteractionsProviders(
       id: 'nvidia',
       url: 'https://integrate.api.nvidia.com/v1/chat/completions',
       key: env['NVIDIA_API_KEY'],
-      model: env['NVIDIA_INTERACTIONS_MODEL'] || 'z-ai/glm-5.3-flash',
+      model: env[`NVIDIA_${op}_MODEL`] || 'z-ai/glm-5.3-flash',
       timeoutMs: 30_000,
-      reasoningEffort: 'low',
+      reasoningEffort: nvidiaReasoningEffort,
     });
   }
   if (env['GROQ_API_KEY']) {
@@ -87,9 +91,46 @@ export function resolveInteractionsProviders(
       // llama-3.3-70b-versatile foi desativado pela Groq em 08/2026 nos tiers
       // Free/Developer; openai/gpt-oss-120b é o substituto Production oficial.
       // Ajustável por env sem nova versão do app (spec 7.1).
-      model: env['GROQ_INTERACTIONS_MODEL'] || 'openai/gpt-oss-120b',
+      model: env[`GROQ_${op}_MODEL`] || 'openai/gpt-oss-120b',
       timeoutMs: 10_000,
     });
   }
   return chain;
+}
+
+/// Monta a cadeia de interações a partir do ambiente (spec 6.1: a ordem é
+/// configurável exclusivamente no backend, via env vars de modelo).
+export function resolveInteractionsProviders(
+  env: NodeJS.ProcessEnv,
+): ProviderConfig[] {
+  return buildChain(env, 'INTERACTIONS', 'low');
+}
+
+/// Cadeia do consultor de horários. Mesma ordem e orçamento de tempo; o
+/// reasoning_effort low no NVIDIA é essencial aqui — o glm-5.3-flash sem o
+/// parâmetro raciocina ~50 s no prompt real e estoura o slot de 30 s
+/// (medido 12/2026; o cliente dá 55 s para a chamada inteira).
+export function resolveScheduleProviders(
+  env: NodeJS.ProcessEnv,
+): ProviderConfig[] {
+  return buildChain(env, 'SCHEDULE', 'low');
+}
+
+/// Rótulo PT-BR por provedor para a mensagem de erro do app.
+const PROVIDER_LABELS: Record<ProviderId, string> = {
+  pollinations: 'Pollinations',
+  nvidia: 'NVIDIA',
+  groq: 'Groq',
+};
+
+/// Mensagem amigável para 502: lista o estado de CADA provedor que o
+/// backend reportou (novos provedores aparecem sem mudança no cliente).
+/// Códigos técnicos dos provedores são mantidos: ajudam o diagnóstico e
+/// não contêm dados médicos nem credenciais.
+export function providerFailureMessage(errors: Partial<Record<ProviderId, string>>): string {
+  const parts = Object.entries(errors).map(
+    ([id, code]) => `${PROVIDER_LABELS[id as ProviderId]}: ${code ?? 'not_attempted'}`,
+  );
+  if (parts.length === 0) return 'Os provedores de IA estão temporariamente indisponíveis.';
+  return `Falha nos provedores (${parts.join('; ')}).`;
 }

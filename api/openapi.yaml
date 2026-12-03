@@ -10,7 +10,9 @@ info:
       - `GET  /api/ping`         — sonda de runtime (CI/CD).
       - `POST /api/read-card`    — OCR de carteirinha de plano de saúde.
       - `POST /api/read-receita` — OCR de receituário médico.
-      - `GET  /api/places`       — autocomplete de endereços (OpenStreetMap).\n      - `POST /api/ai-interactions` — checagem de interações (Pollinations + NVIDIA).
+      - `GET  /api/places`       — autocomplete de endereços (OpenStreetMap).
+      - `POST /api/ai-interactions` — checagem de interações (Pollinations → NVIDIA → Groq).
+      - `POST /api/ai-schedule`    — consultor de horários (Pollinations → NVIDIA → Groq).
 
     Cada função roda no runtime Node.js do Vercel com assinatura
     `(req, res) -> void` (não `Request -> Response`): o launcher Express
@@ -224,7 +226,72 @@ paths:
                 required: [content, provider]
                 properties:
                   content: { type: string }
-                  provider: { type: string, enum: [pollinations, nvidia] }
+                  provider: { type: string, enum: [pollinations, nvidia, groq] }
+        '400': { description: Solicitação ou lista de medicamentos inválida. }
+        '401': { description: Aplicativo não autorizado. }
+        '429': { description: Limite de chamadas atingido. }
+        '502': { description: Provedores indisponíveis. }
+        '503': { description: Nenhuma chave de provedor configurada. }
+
+  # ============================================================
+  # /api/ai-schedule
+  # ============================================================
+  /api/ai-schedule:
+    post:
+      tags: [ai]
+      operationId: suggestScheduleOrganization
+      summary: Consultor de horários — organização das doses entre o dia.
+      description: |
+        Mesma arquitetura da checagem de interações: cadeia de provedores
+        Pollinations → NVIDIA → Groq executada no backend (spec 7.1), chaves
+        apenas nas Environment Variables da Vercel. Requer X-App-Token.
+        Limite best-effort de 30 chamadas por dia e IP.
+        A resposta é uma SUGESTÃO de organização de horários para revisão
+        humana — nunca altera dose, frequência ou duração; o app valida os
+        ids referenciados e aplica apenas com confirmação do usuário.
+      parameters:
+        - name: X-App-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [medications]
+              properties:
+                medications:
+                  type: array
+                  minItems: 1
+                  maxItems: 30
+                  items:
+                    type: object
+                    required: [id, name, dosage, instructions, times, frequencyDays, continuous]
+                    properties:
+                      id: { type: string, maxLength: 80 }
+                      name: { type: string, maxLength: 120 }
+                      dosage: { type: string, maxLength: 80 }
+                      instructions: { type: string, maxLength: 300 }
+                      times:
+                        type: array
+                        maxItems: 12
+                        items: { type: string, pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }
+                      frequencyDays: { type: integer, minimum: 1, maximum: 365 }
+                      continuous: { type: boolean }
+      responses:
+        '200':
+          description: JSON textual do modelo (summary + suggestions por medicationId).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [content, provider]
+                properties:
+                  content: { type: string }
+                  provider: { type: string, enum: [pollinations, nvidia, groq] }
         '400': { description: Solicitação ou lista de medicamentos inválida. }
         '401': { description: Aplicativo não autorizado. }
         '429': { description: Limite de chamadas atingido. }

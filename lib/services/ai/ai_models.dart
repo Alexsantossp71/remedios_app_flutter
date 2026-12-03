@@ -185,7 +185,8 @@ class AiMedicationGuide {
 }
 
 /// Medicamento no formato do consultor de horários (id estável: a resposta
-/// do modelo referencia o id, não o nome).
+/// do modelo referencia o id, não o nome). [toJson] é o payload enviado ao
+/// endpoint `/api/ai-schedule` — espelho do `ScheduleMedication` do backend.
 class AiScheduleMed {
   const AiScheduleMed({
     required this.id,
@@ -208,6 +209,16 @@ class AiScheduleMed {
   /// 1 = todos os dias; N = a cada N dias.
   final int frequencyDays;
   final bool continuous;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'dosage': dosage,
+    'instructions': instructions,
+    'times': times,
+    'frequencyDays': frequencyDays,
+    'continuous': continuous,
+  };
 }
 
 class AiScheduleSuggestion {
@@ -295,6 +306,11 @@ AiScheduleMed scheduleMedFromTreatment(Treatment treatment) {
 
 /// Bloco de dados enviado ao modelo — mesma linha por medicamento do PWA
 /// (`[id] | nome | dosagem | instruções | frequência | duração | horários`).
+///
+/// Desde 12/2026 quem monta o bloco é o backend (`buildScheduleDataBlock`
+/// em api/ai-schedule.ts, com validação de entrada server-side); esta
+/// função é o espelho de referência do formato, fixado por teste nos dois
+/// lados — se uma mudar, a outra deve mudar junto.
 String buildScheduleDataBlock(List<AiScheduleMed> medications) {
   final lines = medications.map((med) {
     final frequency = med.frequencyDays > 1

@@ -122,21 +122,76 @@ class AiProxyClient {
     return headers;
   }
 
+  /// Timeout da chamada inteira às operações de IA na API serverless da
+  /// Vercel: o backend orçamenta 18 + 30 + 10 = 58 s entre provedores
+  /// (vercel.json maxDuration = 60 s). 55 s cobre o caso de sucesso real
+  /// (NVIDIA responde o consultor em 8-26 s) e deixa o app avisar o
+  /// usuário antes do corte da rede; se TODOS os provedores estourarem, o
+  /// erro do cliente chega um pouco antes do 502 — mensagem amigável é a
+  /// mesma na prática.
+  static const Duration vercelAiRequestTimeout = Duration(seconds: 55);
+
   /// Checagem de interações pela API serverless da Vercel (sem Cloudflare).
   Future<String> interactionsCompletion(
     List<Map<String, String>> medications, {
-    Duration requestTimeout = const Duration(seconds: 55),
+    Duration requestTimeout = vercelAiRequestTimeout,
+  }) {
+    return _postVercelAi(
+      path: '/api/ai-interactions',
+      body: {'medications': medications},
+      requestTimeout: requestTimeout,
+      fallbackFailure: 'A checagem de interações falhou',
+      networkFailure:
+          'Não foi possível conectar ao serviço de IA da Vercel. Verifique a '
+          'conexão e tente novamente.',
+    );
+  }
+
+  /// Consultor de horários pela MESMA API serverless da Vercel da checagem
+  /// de interações (12/2026: o consultor era a última ferramenta de IA
+  /// presa ao Cloudflare Worker, e o caminho navegador → workers.dev
+  /// dependia de allowlist de origem, bot protection do Cloudflare e de que
+  /// a rede do usuário não bloqueie *.workers.dev — era o motivo do
+  /// "consultor não funciona" quando as interações já funcionavam). O
+  /// prompt, os modelos e a cadeia de provedores (Pollinations → NVIDIA →
+  /// Groq) são definidos no backend; o app envia os medicamentos já no
+  /// formato do consultor ([AiScheduleMed.toJson]).
+  Future<String> scheduleCompletion(
+    List<Map<String, dynamic>> medications, {
+    Duration requestTimeout = vercelAiRequestTimeout,
+  }) {
+    return _postVercelAi(
+      path: '/api/ai-schedule',
+      body: {'medications': medications},
+      requestTimeout: requestTimeout,
+      fallbackFailure: 'A sugestão de horários falhou',
+      networkFailure:
+          'Não foi possível conectar ao serviço de IA da Vercel. Verifique a '
+          'conexão e tente novamente.',
+    );
+  }
+
+  /// POST autenticado a um endpoint serverless da Vercel que devolve
+  /// `{ content, provider }`. Toda a seleção de provedor, fallback,
+  /// timeout individual e validação de resposta vive no backend (src/ai/);
+  /// aqui só mapeamos os status do contrato para mensagens em PT-BR.
+  Future<String> _postVercelAi({
+    required String path,
+    required Map<String, dynamic> body,
+    required Duration requestTimeout,
+    required String fallbackFailure,
+    required String networkFailure,
   }) async {
     try {
       final response = await _client
           .post(
-            Uri.parse('https://remedios-app-flutter.vercel.app/api/ai-interactions'),
+            Uri.parse('https://remedios-app-flutter.vercel.app$path'),
             headers: {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
               appTokenHeader: appToken,
             },
-            body: jsonEncode({'medications': medications}),
+            body: jsonEncode(body),
           )
           .timeout(requestTimeout);
       if (response.statusCode != 200) {
@@ -146,7 +201,9 @@ class AiProxyClient {
           429 => 'Limite de análises atingido. Aguarde e tente novamente.',
           503 => 'O serviço de IA ainda não está configurado no servidor.',
           502 => _providerFailureMessage(response.body),
-          _ => detail.isNotEmpty ? detail : 'A checagem de interações falhou (HTTP ${response.statusCode}).',
+          _ => detail.isNotEmpty
+              ? detail
+              : '$fallbackFailure (HTTP ${response.statusCode}).',
         };
         throw AiException(message, status: response.statusCode);
       }
@@ -164,7 +221,7 @@ class AiProxyClient {
     } on FormatException {
       throw AiException('O serviço de IA retornou uma resposta inválida.');
     } catch (_) {
-      throw AiException('Não foi possível conectar ao serviço de IA da Vercel. Verifique a conexão e tente novamente.');
+      throw AiException(networkFailure);
     }
   }
 

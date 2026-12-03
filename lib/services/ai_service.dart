@@ -20,18 +20,13 @@ export 'ai/ai_sanitizers.dart';
 /// JSON e o orçamento de tokens ia tudo embora — ver doc da classe).
 const Map<String, dynamic> kReasoningLow = {'reasoning_effort': 'low'};
 
-/// Timeout POR MODELO no consultor de horários. Latência real medida no
-/// prompt completo (12/2026, glm-5.3-flash + reasoning low): 13 s, 22,7 s,
-/// 26,4 s — o timeout antigo de 25 s abortava a maioria das chamadas no
-/// modelo principal, caía no step-5 (que também beira 23 s) e acabava em
-/// "O modelo respondeu sem conteúdo válido". 45 s = mesmo teto do padrão;
-/// NÃO reduza abaixo disso sem remedir a latência ao vivo.
-const Duration kScheduleRequestTimeout = Duration(seconds: 45);
-
-/// Ferramentas de IA do PWA "Remédio na Hora" portadas para o Flutter via
-/// mesmo proxy (Cloudflare Worker). As funções são informativas: nenhum
-/// resultado altera dados do app por conta própria — a decisão é sempre do
-/// usuário, e os avisos reforçam a confirmação com médico/farmacêutico.
+/// Ferramentas de IA do PWA "Remédio na Hora" portadas para o Flutter.
+/// O transporte depende da ferramenta: interações e consultor de horários
+/// vão pela API serverless da Vercel (mesma origem do app, sem depender de
+/// Cloudflare); as demais ainda passam pelo proxy Cloudflare Worker. As
+/// funções são informativas: nenhum resultado altera dados do app por
+/// conta própria — a decisão é sempre do usuário, e os avisos reforçam a
+/// confirmação com médico/farmacêutico.
 ///
 /// As respostas do modelo são sempre sanitizadas antes de chegar à
 /// interface: texto cortado em limites definidos, listas filtradas e,
@@ -115,6 +110,15 @@ class AiService {
   /// Sugere redistribuição de horários entre as doses do dia, sem alterar
   /// dose, frequência ou duração. Cada sugestão referencia o id do
   /// tratamento; sugestões para ids desconhecidos são descartadas.
+  ///
+  /// 12/2026: migrou do Cloudflare Worker para a MESMA API serverless da
+  /// Vercel da checagem de interações (`scheduleCompletion`) — o caminho
+  /// navegador → workers.dev era o ponto de falha intermitente relatado
+  /// pelo usuário ("o consultor de horários não funciona") mesmo com o
+  /// Worker saudável: allowlist de origem, bot protection do Cloudflare e
+  /// bloqueio de *.workers.dev em redes do usuário. O prompt, os modelos
+  /// e a cadeia (Pollinations → NVIDIA → Groq, reasoning low) vivem agora
+  /// no backend (`api/ai-schedule.ts`), que também valida a entrada.
   Future<AiScheduleAdvice> suggestSchedule(List<Treatment> treatments) async {
     final meds = treatments.map(scheduleMedFromTreatment).toList();
     if (meds.isEmpty) {
@@ -123,23 +127,8 @@ class AiService {
       );
     }
 
-    // Tarefa de JSON curto: prioriza um modelo Flash rápido (igual ao
-    // PWA). Com `reasoning_effort: low` o Flash responde em 13-26 s no
-    // prompt real (medido 12/2026) — o timeout de 45 s cobre o pico e o
-    // fallback step-5 (~23 s); ver doc de kScheduleRequestTimeout.
-    final content = await _proxy.chatCompletion(
-      messages: [
-        {
-          'role': 'user',
-          'content': '$schedulePrompt\n\n${buildScheduleDataBlock(meds)}',
-        },
-      ],
-      model: 'z-ai/glm-5.3-flash',
-      maxTokens: 1100,
-      temperature: 0.2,
-      requestTimeout: kScheduleRequestTimeout,
-      maxModels: 3,
-      extraBody: kReasoningLow,
+    final content = await _proxy.scheduleCompletion(
+      meds.map((med) => med.toJson()).toList(),
     );
 
     return sanitizeScheduleAdvice(aiExtractJson(content), meds);

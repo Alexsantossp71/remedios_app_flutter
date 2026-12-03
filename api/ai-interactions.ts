@@ -17,11 +17,18 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { ProviderId } from '../src/ai/contracts.ts';
 import { logEvent } from '../src/ai/logger.ts';
 import { parseJsonBody, readMedications, isRecord } from '../src/ai/request-validator.ts';
 import { createDailyRateLimiter } from '../src/ai/rate-limit.ts';
-import { resolveInteractionsProviders, runProviderChain } from '../src/ai/provider-manager.ts';
+import {
+  providerFailureMessage,
+  resolveInteractionsProviders,
+  runProviderChain,
+} from '../src/ai/provider-manager.ts';
+
+// Mensagem de 502 vive no provider-manager (compartilhada com
+// /api/ai-schedule); re-exportada aqui para os importadores existentes.
+export { providerFailureMessage };
 
 export const config = { runtime: 'nodejs' };
 
@@ -62,20 +69,6 @@ const SYSTEM_PROMPT = [
   'Oriente confirmar alertas com médico ou farmacêutico. Análise preliminar e educativa; não substitui verificação farmacêutica.',
   'Português do Brasil.',
 ].join('\n');
-
-/// Rótulo PT-BR por provedor para a mensagem de erro do app.
-const PROVIDER_LABELS: Record<ProviderId, string> = {
-  pollinations: 'Pollinations',
-  nvidia: 'NVIDIA',
-  groq: 'Groq',
-};
-export function providerFailureMessage(errors: Partial<Record<ProviderId, string>>): string {
-  const parts = Object.entries(errors).map(
-    ([id, code]) => `${PROVIDER_LABELS[id as ProviderId]}: ${code ?? 'not_attempted'}`,
-  );
-  if (parts.length === 0) return 'Os provedores de IA estão temporariamente indisponíveis.';
-  return `Falha nos provedores (${parts.join('; ')}).`;
-}
 
 export default async function handler(req: RequestLike, res: ResponseLike): Promise<void> {
   const requestId = randomUUID();
