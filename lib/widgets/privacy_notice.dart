@@ -123,7 +123,7 @@ class PrivacyNoticeCard extends StatelessWidget {
                 'na seção Dados e privacidade — o app volta a ser como '
                 'numa primeira instalação, e a senha do cofre também é '
                 'apagada (preferências do site, como a decisão sobre '
-                'cookies e a ordem de registros acessados, ficam). Isso '
+                'cookies, ficam). Isso '
                 'não apaga cópias que você já exportou nem o que já foi '
                 'enviado a serviços externos.',
           ),

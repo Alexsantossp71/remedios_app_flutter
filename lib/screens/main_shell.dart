@@ -10,7 +10,6 @@ import '../services/database_key/database_key_service.dart';
 import '../services/database_key/vault_lock.dart';
 import '../services/database_service.dart';
 import '../services/notification_service.dart';
-import '../services/recent_registries_service.dart';
 import '../widgets/create_choice_sheet.dart';
 import 'consultations_screen.dart';
 import 'create_flows.dart';
@@ -46,15 +45,6 @@ class _MainShellState extends State<MainShell>
   int _selectedIndex = 0;
 
   @override
-  void initState() {
-    super.initState();
-    // Ordem dos Registros pelo uso recente: carrega o que foi aberto em
-    // sessões anteriores (localStorage no web). Ao chegar, a notificação
-    // reconstrói a lateral e o card "Meus cadastros" na ordem nova.
-    RecentRegistriesService.instance.load();
-  }
-
-  @override
   void dispose() {
     // A shell é desmontada em trocas de árvore reais ("Sair do demo",
     // "Bloquear cofre", "Apagar meus dados") — sem o dispose o controller
@@ -88,10 +78,8 @@ class _MainShellState extends State<MainShell>
 
   /// Padrão desktop: Registros abrem como as abas — o conteúdo troca e a
   /// barra lateral segue na tela. Qualquer aba principal fecha o registro
-  /// aberto (é o "voltar" natural). A abertura entra na ordem de uso
-  /// recente (persistida — sobrevive a fechar o app).
+  /// aberto (é o "voltar" natural).
   void _openRegistry(RegistryPage page) {
-    RecentRegistriesService.instance.record(page);
     if (_openRegistryPage == page) return;
     setState(() => _openRegistryPage = page);
     _tabFade.forward(from: 0);
@@ -391,40 +379,33 @@ class _MainShellState extends State<MainShell>
               ),
             ),
             Expanded(
-              // Ouve o serviço de uso recente: a ordem persistida chega
-              // async no boot e qualquer abertura troca as posições.
-              child: ListenableBuilder(
-                listenable: RecentRegistriesService.instance,
-                builder: (context, _) => ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                  children: [
-                    for (var i = 0; i < 3; i++)
-                      _SidebarNavItem(
-                        icon: _destinations[i].icon,
-                        selectedIcon: _destinations[i].selectedIcon,
-                        label: _destinations[i].label,
-                        selected:
-                            _openRegistryPage == null && _selectedIndex == i,
-                        onTap: () => _switchTab(i),
-                      ),
-                    // Respiro entre o grupo de abas e os atalhos de
-                    // Registros — sem virar cabeçalho de seção.
-                    const SizedBox(height: 8),
-                    // Ordem pelo uso recente (persistida entre sessões):
-                    // o que você abriu por último vem primeiro, os demais
-                    // seguem na ordem canônica. Reage a aberturas feitas
-                    // por qualquer caminho (card do Perfil, links cruzados).
-                    for (final page
-                        in RecentRegistriesService.instance.orderedPages)
-                      _SidebarNavItem(
-                        icon: page.icon,
-                        label: page.label,
-                        selected: _openRegistryPage == page,
-                        onTap: () => _openRegistry(page),
-                        buttonSemantics: true,
-                      ),
-                  ],
-                ),
+              // Ordem FIXA: os atalhos de Registros ficam sempre na ordem
+              // canônica do enum — nenhuma abertura troca posições (pedido
+              // do usuário: o menu não deve se reordenar sozinho).
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    _SidebarNavItem(
+                      icon: _destinations[i].icon,
+                      selectedIcon: _destinations[i].selectedIcon,
+                      label: _destinations[i].label,
+                      selected:
+                          _openRegistryPage == null && _selectedIndex == i,
+                      onTap: () => _switchTab(i),
+                    ),
+                  // Respiro entre o grupo de abas e os atalhos de
+                  // Registros — sem virar cabeçalho de seção.
+                  const SizedBox(height: 8),
+                  for (final page in RegistryPage.values)
+                    _SidebarNavItem(
+                      icon: page.icon,
+                      label: page.label,
+                      selected: _openRegistryPage == page,
+                      onTap: () => _openRegistry(page),
+                      buttonSemantics: true,
+                    ),
+                ],
               ),
             ),
             const Divider(height: 1, indent: 16, endIndent: 16),

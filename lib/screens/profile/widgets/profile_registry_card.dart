@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/record_card.dart';
-import '../../../services/recent_registries_service.dart';
 import '../../registry_open.dart';
 import 'cadastro_icon_box.dart';
 
@@ -13,11 +12,9 @@ import 'cadastro_icon_box.dart';
 /// no mobile a mesma chamada empurra a rota de página inteira. Veja
 /// `openRegistryScreen`.
 ///
-/// A ordem segue o uso recente (RecentRegistriesService): o registro
-/// aberto por último vem primeiro, os demais mantêm a ordem canônica —
-/// a MESMA ordem da barra lateral do desktop, persistida entre sessões.
-/// O card ouve o serviço para acompanhar aberturas feitas em qualquer
-/// superfície (lateral, links cruzados) sem perder a posição na árvore.
+/// A ordem é FIXA — a mesma ordem canônica do enum em todas as
+/// superfícies (lateral do desktop, card, links cruzados). Nenhuma
+/// abertura troca posições: o usuário escolheu menu estável.
 class ProfileRegistryCard extends StatelessWidget {
   const ProfileRegistryCard({super.key});
 
@@ -44,31 +41,25 @@ class ProfileRegistryCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return RecordCard(
       padding: EdgeInsets.zero,
-      child: ListenableBuilder(
-        listenable: RecentRegistriesService.instance,
-        builder: (context, _) {
-          final pages = RecentRegistriesService.instance.orderedPages;
-          return Column(
-            children: [
-              for (var i = 0; i < pages.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
-                ListTile(
-                  leading: CadastroIconBox(
-                    icon: _icons[pages[i]]!,
-                    isDark: isDark,
-                  ),
-                  title: Text(pages[i].label),
-                  subtitle: Text(_subtitles[pages[i]]!),
-                  trailing: Icon(
-                    Icons.chevron_right,
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-                  onTap: () => openRegistryScreen(context, pages[i]),
-                ),
-              ],
-            ],
-          );
-        },
+      child: Column(
+        children: [
+          for (var i = 0; i < RegistryPage.values.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+            ListTile(
+              leading: CadastroIconBox(
+                icon: _icons[RegistryPage.values[i]]!,
+                isDark: isDark,
+              ),
+              title: Text(RegistryPage.values[i].label),
+              subtitle: Text(_subtitles[RegistryPage.values[i]]!),
+              trailing: Icon(
+                Icons.chevron_right,
+                color: Theme.of(context).colorScheme.outline,
+              ),
+              onTap: () => openRegistryScreen(context, RegistryPage.values[i]),
+            ),
+          ],
+        ],
       ),
     );
   }

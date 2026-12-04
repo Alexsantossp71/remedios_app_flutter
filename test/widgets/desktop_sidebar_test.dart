@@ -16,7 +16,6 @@ import 'package:remedios_app_flutter/screens/main_shell.dart';
 import 'package:remedios_app_flutter/screens/treatments_screen.dart';
 import 'package:remedios_app_flutter/services/database_key/vault_lock.dart';
 import 'package:remedios_app_flutter/services/database_service.dart';
-import 'package:remedios_app_flutter/services/recent_registries_service.dart';
 
 import '../database_setup.dart';
 
@@ -39,7 +38,6 @@ void main() {
   setUp(() async {
     await initializeDateFormatting('pt_BR');
     SharedPreferences.setMockInitialValues({});
-    RecentRegistriesService.resetForTesting();
     await setupTestDatabase();
     therapy = TherapyProvider();
     doctors = DoctorProvider();
@@ -241,13 +239,14 @@ void main() {
   double topOf(WidgetTester tester, String label) =>
       tester.getTopLeft(find.text(label)).dy;
 
-  testWidgets('atalho aberto sobe no grupo de Registros e a ordem persiste', (
+  testWidgets('a ordem dos atalhos de Registros é FIXA — abrir não troca', (
     tester,
   ) async {
     await pumpShellWide(tester);
 
     // Ordem canônica inicial: Médicos antes de Progresso.
     expect(topOf(tester, 'Médicos'), lessThan(topOf(tester, 'Progresso')));
+    expect(topOf(tester, 'Médicos'), lessThan(topOf(tester, 'Exames')));
 
     // Abre Progresso pela lateral…
     await tester.tap(find.text('Progresso'));
@@ -261,20 +260,14 @@ void main() {
       findsOneWidget,
     );
 
-    // …e volta a uma aba (o "voltar" natural). Na lateral, Progresso
-    // subiu para o topo do grupo de Registros.
+    // …e volta a uma aba (o "voltar" natural). NADA muda de posição:
+    // a ordem continua a canônica — o menu não se reordena sozinho.
     await tester.tap(find.text('Tratamentos'));
     await pump(tester);
     await pump(tester);
-    expect(topOf(tester, 'Progresso'), lessThan(topOf(tester, 'Médicos')));
-
-    // Nova sessão (nova árvore, mesmo storage): a ordem persistida chega
-    // pelo load e o topo continua.
-    await pumpShellWide(tester);
-    await pump(tester);
-    await pump(tester);
-    expect(topOf(tester, 'Progresso'), lessThan(topOf(tester, 'Médicos')));
-    expect(topOf(tester, 'Progresso'), lessThan(topOf(tester, 'Exames')));
+    expect(topOf(tester, 'Médicos'), lessThan(topOf(tester, 'Exames')));
+    expect(topOf(tester, 'Progresso'), greaterThan(topOf(tester, 'Exames')));
+    expect(topOf(tester, 'Progresso'), greaterThan(topOf(tester, 'Médicos')));
   });
 
   testWidgets('item "Bloquear cofre" não aparece fora do web', (tester) async {

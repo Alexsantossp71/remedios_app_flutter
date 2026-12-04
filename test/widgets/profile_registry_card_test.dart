@@ -1,10 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:remedios_app_flutter/screens/profile/widgets/profile_registry_card.dart';
 import 'package:remedios_app_flutter/screens/registry_open.dart';
-import 'package:remedios_app_flutter/services/recent_registries_service.dart';
 
 /// Contrato dual de `openRegistryScreen` pelo card "Meus cadastros":
 /// com MainShellScope (desktop) o atalho abre DENTRO do shell; sem escopo
@@ -40,15 +38,9 @@ void main() {
     expect(pushed, isNotEmpty);
   });
 
-  testWidgets('card segue a ordem de uso recente e reage a aberturas', (
+  testWidgets('card tem ordem FIXA: nenhuma abertura troca posições', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
-    RecentRegistriesService.resetForTesting();
-    final service = RecentRegistriesService.instance;
-    // Progresso aberto em outra superfície: vem para o topo.
-    await service.record(RegistryPage.progress);
-
     await tester.pumpWidget(
       MaterialApp(
         home: MainShellScope(
@@ -58,19 +50,33 @@ void main() {
       ),
     );
 
-    String? firstTileLabel() {
-      final title = tester.widget<ListTile>(find.byType(ListTile).first).title;
-      return title is Text ? title.data : null;
-    }
+    List<String> tileLabels() => [
+      for (final tile in tester.widgetList<ListTile>(find.byType(ListTile)))
+        (tile.title as Text).data!,
+    ];
 
-    expect(firstTileLabel(), 'Progresso');
+    // Ordem canônica do enum, sempre — a mesma da barra lateral.
+    expect(tileLabels(), [
+      'Médicos',
+      'Exames',
+      'Resultados de laboratório',
+      'Planos e convênios',
+      'Progresso',
+    ]);
 
-    // Nova abertura por outra superfície: o card reordena sozinho
-    // (ListenableBuilder no serviço) — sem reconstruir a tela pai.
-    await service.record(RegistryPage.healthPlans);
-    await tester.pump();
+    // Abrir um registro (por qualquer superfície) não muda a ordem do
+    // card: o menu é estável por decisão do usuário.
+    MainShellScope.maybeOf(
+      tester.element(find.byType(ProfileRegistryCard)),
+    )!.openRegistry(RegistryPage.progress);
 
-    expect(firstTileLabel(), 'Planos e convênios');
+    expect(tileLabels(), [
+      'Médicos',
+      'Exames',
+      'Resultados de laboratório',
+      'Planos e convênios',
+      'Progresso',
+    ]);
   });
 }
 
