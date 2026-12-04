@@ -60,7 +60,7 @@ export async function runProviderChain(request: ChainRequest): Promise<ChainResu
 /// da cadeia — sem chave não há chamada possível.
 function buildChain(
   env: NodeJS.ProcessEnv,
-  op: 'INTERACTIONS' | 'SCHEDULE',
+  op: 'INTERACTIONS' | 'SCHEDULE' | 'VISION',
   nvidiaReasoningEffort?: 'low',
 ): ProviderConfig[] {
   const chain: ProviderConfig[] = [];
@@ -69,8 +69,11 @@ function buildChain(
       id: 'pollinations',
       url: 'https://gen.pollinations.ai/v1/chat/completions',
       key: env['POLLINATIONS_API_KEY'],
-      model: env[`POLLINATIONS_${op}_MODEL`] || 'deepseek/deepseek-v4-flash',
-      timeoutMs: 18_000,
+      model:
+        op === 'VISION'
+          ? env['POLLINATIONS_VISION_MODEL'] || 'openai'
+          : env[`POLLINATIONS_${op}_MODEL`] || 'deepseek/deepseek-v4-flash',
+      timeoutMs: op === 'VISION' ? 8_000 : 18_000,
     });
   }
   if (env['NVIDIA_API_KEY']) {
@@ -78,8 +81,11 @@ function buildChain(
       id: 'nvidia',
       url: 'https://integrate.api.nvidia.com/v1/chat/completions',
       key: env['NVIDIA_API_KEY'],
-      model: env[`NVIDIA_${op}_MODEL`] || 'z-ai/glm-5.3-flash',
-      timeoutMs: 30_000,
+      model:
+        op === 'VISION'
+          ? env['NVIDIA_VISION_MODEL'] || 'z-ai/glm-5.3-flash'
+          : env[`NVIDIA_${op}_MODEL`] || 'z-ai/glm-5.3-flash',
+      timeoutMs: op === 'VISION' ? 12_000 : 30_000,
       reasoningEffort: nvidiaReasoningEffort,
     });
   }
@@ -91,8 +97,11 @@ function buildChain(
       // llama-3.3-70b-versatile foi desativado pela Groq em 08/2026 nos tiers
       // Free/Developer; openai/gpt-oss-120b é o substituto Production oficial.
       // Ajustável por env sem nova versão do app (spec 7.1).
-      model: env[`GROQ_${op}_MODEL`] || 'openai/gpt-oss-120b',
-      timeoutMs: 10_000,
+      model:
+        op === 'VISION'
+          ? env['GROQ_VISION_MODEL'] || 'meta-llama/llama-4-scout-17b-16e-instruct'
+          : env[`GROQ_${op}_MODEL`] || 'openai/gpt-oss-120b',
+      timeoutMs: op === 'VISION' ? 8_000 : 10_000,
     });
   }
   return chain;
@@ -114,6 +123,19 @@ export function resolveScheduleProviders(
   env: NodeJS.ProcessEnv,
 ): ProviderConfig[] {
   return buildChain(env, 'SCHEDULE', 'low');
+}
+
+/// Cadeia de visão (leitura do médico da receita quando o OCR não lê o
+/// carimbo — `server/ai-doctor-reader.ts`). Orçamento APERTADO de propósito:
+/// ela roda DEPOIS do OCR (até 25 s) dentro da mesma função de 60 s
+/// (vercel.json), então 8 + 12 + 8 = 28 s no pior caso fecham o teto com
+/// margem. Modelos com entrada multimodal: "openai" na Pollinations,
+/// glm-5.3-flash na NVIDIA e llama-4-scout na Groq — todos trocáveis por
+/// env (`*_VISION_MODEL`) sem redeploy.
+export function resolveVisionProviders(
+  env: NodeJS.ProcessEnv,
+): ProviderConfig[] {
+  return buildChain(env, 'VISION', 'low');
 }
 
 /// Rótulo PT-BR por provedor para a mensagem de erro do app.

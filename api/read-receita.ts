@@ -21,9 +21,11 @@
  *   502  { "error": "unreadable" }
  *
  * Quando o OCR não identifica o médico (carimbo/assinatura à mão não vira
- * texto), a função chama a IA de visão do projeto sobre a MESMA imagem
- * (`server/ai-doctor-reader.ts`) antes de devolver `medico: null`. Falha de
- * IA degrada para o comportamento anterior — nunca derruba a leitura. Isso
+ * texto), a função envia a MESMA imagem pela cadeia de visão do projeto
+ * (Pollinations → NVIDIA → Groq, chaves da Vercel —
+ * `server/ai-doctor-reader.ts`). Falha de IA degrada para o comportamento
+ * anterior — nunca derruba a leitura. Corpo com `"debugAi": true` ecoa
+ * `aiDebug`/`aiAttempted` com os códigos sanitizados por provedor. Isso
  * soma ao prazo da função: vercel.json fixa maxDuration 60 para este route.
  */
 
@@ -113,20 +115,39 @@ export default async function handler(
   const receita = parseReceitaText(rawText);
 
   // Carimbo e assinatura à mão não viram texto no OCR: quando o parser não
-  // achou o médico, a IA de visão do projeto tenta ler a identificação na
-  // MESMA imagem (readDoctorWithAi nunca lança — falha vira null e a
-  // resposta segue com medico: null, o comportamento de antes da IA).
+  // achou o médico, a IA de visão do projeto (cadeia de provedores com as
+  // chaves da Vercel — a mesma de interações e consultor) tenta ler a
+  // identificação na MESMA imagem. Falha degrada para medico null — o
+  // comportamento de antes, sem derrubar a leitura.
   let model = 'tesseract-ocr';
+  let aiDebug: string | null = null;
+  let aiSuccess = false;
   if (receita.medico === null) {
-    const aiDoctor = await readDoctorWithAi({ image, mimeType });
-    if (aiDoctor !== null) {
-      receita.medico = aiDoctor;
+    const aiRead = await readDoctorWithAi({ image, mimeType });
+    if (aiRead.doctor !== null) {
+      receita.medico = aiRead.doctor;
       model = 'tesseract-ocr+ia-medico';
+      aiSuccess = true;
+    } else {
+      aiDebug = Object.entries(aiRead.providerErrors)
+        .map(([id, code]) => `${id}:${code}`)
+        .join('; ');
     }
   }
 
-  sendJson(res, 200, {
+  // Sonda de diagnóstico (debugAi: true no corpo): ecoa códigos sanitizados
+  // da cadeia de IA — mesma prática dos logs técnicos; nenhum dado médico.
+  const responseBody: Record<string, unknown> = {
     content: JSON.stringify(receita),
     model,
-  });
+  };
+  if (payload['debugAi'] === true) {
+    responseBody.aiDebug = aiDebug ?? 'ok';
+    responseBody.aiAttempted = aiSuccess
+      ? 'sim-sucesso'
+      : aiDebug !== null
+        ? 'sim-falhou'
+        : 'nao-acionada';
+  }
+  sendJson(res, 200, responseBody);
 }
