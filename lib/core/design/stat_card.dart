@@ -31,8 +31,22 @@ class StatCard extends StatelessWidget {
     // (≈ 5.5:1 sobre branco).
     final labelColor = isDark ? BrandColors.darkMuted : const Color(0xFF5A6A79);
 
+    // Design audit: em telas estreitas (3 colunas no "Hoje") o card não
+    // cabe com o espaçamento de desktop — labels como "consultas no dia"
+    // eram cortados no meio da palavra. Compacto reduz padding, ícone e
+    // fonte sem perder legibilidade. A decisão usa a largura da janela via
+    // MediaQuery e não um LayoutBuilder: StatCards vivem dentro de
+    // IntrinsicHeight em algumas telas, e LayoutBuilder não responde a
+    // consultas de altura intrínseca (quebra o layout).
+    final compact = MediaQuery.sizeOf(context).width < 380;
+    final double pad = compact ? 12 : 20;
+    final double iconBox = compact ? 34 : 40;
+    final double iconSize = compact ? 19 : 22;
+    final double valueSize = compact ? 17 : 20;
+    final double labelSize = compact ? 11 : 12.5;
+
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(pad),
       decoration: BoxDecoration(
         // linear-gradient(145deg, #fff, #fbfefe) — e no escuro #1e293b → #192a32.
         gradient: LinearGradient(
@@ -42,7 +56,7 @@ class StatCard extends StatelessWidget {
               ? const [BrandColors.darkSurface, Color(0xFF192A32)]
               : const [Colors.white, Color(0xFFFBFEFE)],
         ),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(compact ? 16 : 20),
         border: Border.all(
           color: isDark ? BrandColors.darkLine : BrandColors.line,
         ),
@@ -61,22 +75,22 @@ class StatCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 40,
-            height: 40,
+            width: iconBox,
+            height: iconBox,
             decoration: BoxDecoration(
               color: accent.withValues(alpha: isDark ? .18 : .10),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(compact ? 12 : 14),
               border: Border.all(color: accent.withValues(alpha: .07)),
             ),
-            child: Icon(icon, size: 22, color: accent),
+            child: Icon(icon, size: iconSize, color: accent),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: compact ? 8 : 10),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 20,
+              fontSize: valueSize,
               height: 1.2,
               fontWeight: FontWeight.w800,
               color: valueColor,
@@ -87,7 +101,11 @@ class StatCard extends StatelessWidget {
             label,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12.5, height: 1.2, color: labelColor),
+            style: TextStyle(
+              fontSize: labelSize,
+              height: 1.2,
+              color: labelColor,
+            ),
           ),
         ],
       ),

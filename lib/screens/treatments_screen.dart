@@ -94,7 +94,11 @@ class TreatmentsScreen extends StatelessWidget {
         child: CustomScrollView(
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 120),
+              // Design audit: padding inferior 0 — a folga antes (120px)
+              // criava um vão enorme entre o cabeçalho "Em uso" e o primeiro
+              // card da lista (a própria lista já tem folga inferior para a
+              // barra de navegação).
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
               sliver: SliverToBoxAdapter(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

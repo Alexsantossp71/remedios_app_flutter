@@ -85,6 +85,80 @@ class _TodayScreenState extends State<TodayScreen> {
 
     final hasNothing = events.isEmpty && consultations.isEmpty;
     final streak = isToday ? _fullDaysStreak(therapyProvider) : 0;
+    final isWideLayout = MediaQuery.sizeOf(context).width >= 900;
+
+    Widget doseItem(int index) {
+      final event = events[index];
+      final treatment = therapyProvider.treatmentById(event.treatmentId);
+      if (treatment == null) return const SizedBox.shrink();
+      return DoseTimelineRow(
+        event: event,
+        isFirst: index == 0,
+        isLast: index == events.length - 1,
+        child: DoseCard(
+          event: event,
+          treatment: treatment,
+          onStatusChanged: (status) async {
+            unawaited(HapticFeedback.lightImpact());
+            await therapyProvider.setDoseStatus(event, status);
+            final adherence = therapyProvider.adherenceForDay(_selectedDay);
+            if (!context.mounted) return;
+            if (isToday &&
+                status == DoseStatus.taken &&
+                adherence.total > 0 &&
+                adherence.taken == adherence.total) {
+              showCapsuleConfetti(context);
+              return;
+            }
+            if (!context.mounted) return;
+            showAppSnackBar(
+              context,
+              status == DoseStatus.taken
+                  ? 'Dose marcada como tomada.'
+                  : 'Dose pulada.',
+              action: SnackBarAction(
+                label: 'Desfazer',
+                onPressed: () => therapyProvider.setDoseStatus(
+                  event,
+                  DoseStatus.pending,
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    // Design audit: no desktop (>=900px) a grade de 2 colunas mantém o
+    // ritmo do painel, e o mainAxisExtent fixo (172px) garante altura para
+    // o card pendente com os botões Tomar/Pular empilhados — antes o
+    // childAspectRatio: 4.0 espremia o card e os botões transbordavam a
+    // borda inferior. No mobile a lista de altura natural dá a cada card
+    // o tamanho exato do conteúdo.
+    final Widget medicationsSliver = isWideLayout
+        ? SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 140),
+            sliver: SliverGrid.builder(
+              gridDelegate:
+                  const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisExtent: 178,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: AppSpacing.md,
+                  ),
+              itemCount: events.length,
+              itemBuilder: (context, index) => doseItem(index),
+            ),
+          )
+        : SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 140),
+            sliver: SliverList.separated(
+              itemCount: events.length,
+              separatorBuilder: (_, __) =>
+                  const SizedBox(height: AppSpacing.md),
+              itemBuilder: (context, index) => doseItem(index),
+            ),
+          );
 
     return SafeArea(
       // Design audit: Scrollbar visível no desktop para affordance de scroll.
@@ -166,68 +240,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   ),
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 140),
-                // Design audit: SliverGrid responsivo — desktop (>=900px)
-                // mostra 2 colunas, mobile mostra 1 (lista vertical).
-                sliver: SliverGrid.builder(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount:
-                        MediaQuery.sizeOf(context).width >= 900
-                            ? 2
-                            : 1,
-                    childAspectRatio: 4.0,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: AppSpacing.md,
-                  ),
-                  itemCount: events.length,
-                  itemBuilder: (context, index) {
-                    final event = events[index];
-                    final treatment = therapyProvider.treatmentById(
-                      event.treatmentId,
-                    );
-                    if (treatment == null) return const SizedBox.shrink();
-                    return DoseTimelineRow(
-                      event: event,
-                      isFirst: index == 0,
-                      isLast: index == events.length - 1,
-                      child: DoseCard(
-                        event: event,
-                        treatment: treatment,
-                        onStatusChanged: (status) async {
-                          unawaited(HapticFeedback.lightImpact());
-                          await therapyProvider.setDoseStatus(event, status);
-                          final adherence = therapyProvider.adherenceForDay(
-                            _selectedDay,
-                          );
-                          if (!context.mounted) return;
-                          if (isToday &&
-                              status == DoseStatus.taken &&
-                              adherence.total > 0 &&
-                              adherence.taken == adherence.total) {
-                            showCapsuleConfetti(context);
-                            return;
-                          }
-                          if (!context.mounted) return;
-                          showAppSnackBar(
-                            context,
-                            status == DoseStatus.taken
-                                ? 'Dose marcada como tomada.'
-                                : 'Dose pulada.',
-                            action: SnackBarAction(
-                              label: 'Desfazer',
-                              onPressed: () => therapyProvider.setDoseStatus(
-                                event,
-                                DoseStatus.pending,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    );
-                  },
-                ),
-              ),
+              medicationsSliver,
             ],
           ],
         ],

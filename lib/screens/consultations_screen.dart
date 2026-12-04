@@ -775,10 +775,17 @@ class _ConsultationTile extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
               const SizedBox(width: 6),
-              Text(
-                _formatDateTime(consultation.date),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              // Design audit: Expanded — em telas estreitas (320px) a data
+              // completa "10/12/2026 às 10:30" estourava 39px além da borda
+              // do card. Quebra em 2 linhas quando necessário.
+              Expanded(
+                child: Text(
+                  _formatDateTime(consultation.date),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               if (consultation.returnDate != null) ...[
