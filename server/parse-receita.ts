@@ -260,7 +260,9 @@ function digitsOfCrm(raw: string): string {
   return digits.length >= 3 && digits.length <= 8 ? digits : '';
 }
 
-function isPlausibleDoctorName(nome: string): boolean {
+/** Exportado: o leitor de médico por IA (`ai-doctor-reader.ts`) aplica o
+ * mesmo critério de plausibilidade — IA não ganha régua diferente. */
+export function isPlausibleDoctorName(nome: string): boolean {
   const words = nome
     .trim()
     .split(/\s+/)

@@ -100,9 +100,12 @@ class PrivacyNoticeCard extends StatelessWidget {
                 'IA contratados por ele (hoje: NVIDIA, Groq e '
                 'Pollinations): nomes de remédios, doses, instruções e, '
                 'em alguns casos, fotos de documentos de saúde. Envie só '
-                'o que for preciso. A leitura de cartão por OCR acontece '
-                'no servidor do projeto, e a busca de endereço por CEP '
-                'consulta o ViaCEP — confira o resultado antes de salvar.',
+                'o que for preciso. A leitura de receita e cartão por '
+                'OCR acontece no servidor do projeto; quando o OCR não '
+                'lê quem assinou a receita, a identificação do médico é '
+                'lida pela IA do projeto sobre a mesma foto. A busca de '
+                'endereço por CEP consulta o ViaCEP — confira o '
+                'resultado antes de salvar.',
           ),
           row(
             'Backup e compartilhamento',

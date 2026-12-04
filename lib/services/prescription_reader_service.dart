@@ -213,8 +213,11 @@ class PrescriptionReaderException implements Exception {
 }
 
 /// Lê a foto do receituário chamando o proxy serverless
-/// (`api/read-receita.ts`), que faz o OCR no próprio servidor. Não há chave
-/// de API nem envio a terceiros: a imagem não sai da nossa infraestrutura.
+/// (`api/read-receita.ts`), que faz o OCR no próprio servidor. Quando o
+/// OCR não identifica o médico (carimbo/assinatura à mão), o servidor usa
+/// a IA de visão do projeto sobre a mesma imagem
+/// (`server/ai-doctor-reader.ts`) — o app recebe o médico já preenchido e
+/// segue conferindo tudo antes de salvar qualquer coisa.
 ///
 /// A URL do proxy pode ser sobrescrita em tempo de compilação:
 /// `flutter run --dart-define=RECEITA_PROXY_URL=http://localhost:3000/api/read-receita`.

@@ -12,15 +12,23 @@
  *
  * Contrato:
  *   POST { "image": "<base64>", "mimeType": "image/jpeg|png|webp" }
- *   200  { "content": "<JSON com medicamentos + rawText>", "model": "tesseract-ocr" }
+ *   200  { "content": "<JSON com medicamentos + medico + rawText>",
+ *          "model": "tesseract-ocr | tesseract-ocr+ia-medico" }
  *   400  { "error": "invalid_request" }
  *   405  { "error": "method_not_allowed" }
  *   413  { "error": "image_too_large" }
  *   429  { "error": "rate_limited" }
  *   502  { "error": "unreadable" }
+ *
+ * Quando o OCR não identifica o médico (carimbo/assinatura à mão não vira
+ * texto), a função chama a IA de visão do projeto sobre a MESMA imagem
+ * (`server/ai-doctor-reader.ts`) antes de devolver `medico: null`. Falha de
+ * IA degrada para o comportamento anterior — nunca derruba a leitura. Isso
+ * soma ao prazo da função: vercel.json fixa maxDuration 60 para este route.
  */
 
 import { parseReceitaText } from '../server/parse-receita.ts';
+import { readDoctorWithAi } from '../server/ai-doctor-reader.ts';
 import {
   clientIp,
   createRateLimiter,
@@ -103,8 +111,22 @@ export default async function handler(
   // Texto vazio (foto sem nada legível) não é erro: a lista vai vazia e o
   // cliente Dart já mostra "não encontrei medicamentos, tente outra foto".
   const receita = parseReceitaText(rawText);
+
+  // Carimbo e assinatura à mão não viram texto no OCR: quando o parser não
+  // achou o médico, a IA de visão do projeto tenta ler a identificação na
+  // MESMA imagem (readDoctorWithAi nunca lança — falha vira null e a
+  // resposta segue com medico: null, o comportamento de antes da IA).
+  let model = 'tesseract-ocr';
+  if (receita.medico === null) {
+    const aiDoctor = await readDoctorWithAi({ image, mimeType });
+    if (aiDoctor !== null) {
+      receita.medico = aiDoctor;
+      model = 'tesseract-ocr+ia-medico';
+    }
+  }
+
   sendJson(res, 200, {
     content: JSON.stringify(receita),
-    model: 'tesseract-ocr',
+    model,
   });
 }

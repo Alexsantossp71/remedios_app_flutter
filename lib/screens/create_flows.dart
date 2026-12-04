@@ -265,10 +265,15 @@ Future<Doctor> _findOrCreatePrescriberDoctor(
 }
 
 /// Texto LGPD do fluxo de receita (compartilhado por medicamentos e médicos).
+/// Menciona o fallback por IA porque o OCR não lê carimbo/assinatura à mão:
+/// nesses casos a identificação do médico é lida pela IA do projeto sobre a
+/// mesma imagem (`server/ai-doctor-reader.ts`).
 const String prescriptionConsentText =
     'Para ler a foto da receita, a imagem é enviada ao nosso servidor e '
-    'descartada após a leitura por OCR. Essa opção usa a internet; o '
-    'cadastro manual não envia nada.';
+    'descartada após a leitura por OCR. Quando o OCR não identifica quem '
+    'receitou, a inteligência artificial do projeto lê a identificação do '
+    'médico nessa mesma imagem. Essa opção usa a internet; o cadastro '
+    'manual não envia nada.';
 
 /// Foto da receita: ler, conferir e salvar um tratamento por medicamento.
 /// Cada rascunho passa pelo formulário de tratamento — a leitura só
