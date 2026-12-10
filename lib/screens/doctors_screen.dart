@@ -159,6 +159,30 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
           specialty: _selectedSpecialty,
         );
 
+        // Cabeçalho adaptativo: no estreito (mobile) o Row original
+        // espremia o contador contra os dois botões — "1 contato salvo"
+        // quebrava no meio da palavra e ficava clipado. Empilha: contador
+        // em cima, botões embaixo; no largo mantém a linha única.
+        final isNarrowHeader = MediaQuery.sizeOf(context).width < 600;
+        final counterText = Text(
+          '${provider.doctors.length} ${provider.doctors.length == 1 ? 'contato salvo' : 'contatos salvos'}',
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+        );
+        final headerActions = [
+          FilledButton.tonalIcon(
+            onPressed: () => createDoctorFromPrescription(context),
+            icon: const Icon(Icons.photo_camera_outlined),
+            label: const Text('Foto da receita'),
+          ),
+          FilledButton.icon(
+            onPressed: () => _editDoctor(provider),
+            icon: const Icon(Icons.person_add_alt_1),
+            label: const Text('Adicionar'),
+          ),
+        ];
+
         return Scaffold(
           appBar: AppBar(title: const Text('Seus médicos')),
           body: SafeArea(
@@ -168,39 +192,26 @@ class _DoctorsScreenState extends State<DoctorsScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 22, 20, 32),
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${provider.doctors.length} ${provider.doctors.length == 1 ? 'contato salvo' : 'contatos salvos'}',
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                ),
+                    if (isNarrowHeader) ...[
+                      counterText,
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        children: headerActions,
+                      ),
+                    ] else
+                      Row(
+                        children: [
+                          Expanded(child: counterText),
+                          Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: 10,
+                            runSpacing: 8,
+                            children: headerActions,
                           ),
-                        ),
-                        Wrap(
-                          alignment: WrapAlignment.end,
-                          spacing: 10,
-                          runSpacing: 8,
-                          children: [
-                            FilledButton.tonalIcon(
-                              onPressed: () =>
-                                  createDoctorFromPrescription(context),
-                              icon: const Icon(Icons.photo_camera_outlined),
-                              label: const Text('Foto da receita'),
-                            ),
-                            FilledButton.icon(
-                              onPressed: () => _editDoctor(provider),
-                              icon: const Icon(Icons.person_add_alt_1),
-                              label: const Text('Adicionar'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
                     const SizedBox(height: 20),
                     TextField(
                       controller: _searchController,

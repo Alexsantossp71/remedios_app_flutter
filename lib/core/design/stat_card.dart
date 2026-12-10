@@ -97,16 +97,34 @@ class StatCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: labelSize,
-              height: 1.2,
-              color: labelColor,
-            ),
-          ),
+          // Palavra única maior que o card (ex.: "Agendados" em 3 colunas
+          // a 390px) quebrava no meio ("Agendado/s") — a quebra de palavra
+          // é o fallback do wrap quando a palavra excede a linha. Palavra
+          // única escala para caber; frase continua com quebra em 2 linhas.
+          label.contains(' ')
+              ? Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: labelSize,
+                    height: 1.2,
+                    color: labelColor,
+                  ),
+                )
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: labelSize,
+                      height: 1.2,
+                      color: labelColor,
+                    ),
+                  ),
+                ),
         ],
       ),
     );

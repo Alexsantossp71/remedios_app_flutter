@@ -240,11 +240,17 @@ class DemoDataSeeder {
       'lab_name': 'Laboratório Central',
       'photo': null,
       'values_json':
-          '[{"marker":"glicemia","value":92,"unit":"mg/dL","reference_min":70,"reference_max":99,"flag":"normal"},'
-          '{"marker":"colesterol_total","value":182,"unit":"mg/dL","reference_min":0,"reference_max":200,"flag":"normal"},'
-          '{"marker":"hdl","value":45,"unit":"mg/dL","reference_min":40,"reference_max":99,"flag":"normal"},'
-          '{"marker":"ldl","value":110,"unit":"mg/dL","reference_min":0,"reference_max":100,"flag":"alto"},'
-          '{"marker":"creatinina","value":0.9,"unit":"mg/dL","reference_min":0.7,"reference_max":1.2,"flag":"normal"}]',
+          // MESMAS chaves de LabValue.toJson (lib/core/lab_values.dart):
+          // examName, valueText, numericValue, unit, referenceText,
+          // referenceLow, referenceHigh. A flag NÃO vai no JSON — o app
+          // recalcula dos números (LDL 110 > 100 vira "acima"). Antes o
+          // seed usava marker/value/reference_min (schema de outra versão)
+          // e o laudo do demo aparecia como "— mg/dL, sem faixa".
+          '[{"examName":"Glicemia","valueText":"92","numericValue":92,"unit":"mg/dL","referenceText":"70 - 99","referenceLow":70,"referenceHigh":99},'
+          '{"examName":"Colesterol total","valueText":"182","numericValue":182,"unit":"mg/dL","referenceText":"0 - 200","referenceLow":0,"referenceHigh":200},'
+          '{"examName":"HDL","valueText":"45","numericValue":45,"unit":"mg/dL","referenceText":"40 - 99","referenceLow":40,"referenceHigh":99},'
+          '{"examName":"LDL","valueText":"110","numericValue":110,"unit":"mg/dL","referenceText":"0 - 100","referenceLow":0,"referenceHigh":100},'
+          '{"examName":"Creatinina","valueText":"0,9","numericValue":0.9,"unit":"mg/dL","referenceText":"0,7 - 1,2","referenceLow":0.7,"referenceHigh":1.2}]',
       'notes': 'Jejum de 12h. LDL levemente elevado — Dr. Carlos pediu dieta.',
       'created_at': utc(today.subtract(const Duration(days: 15))),
       'updated_at': utc(today.subtract(const Duration(days: 15))),
