@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/app_bootstrap.dart';
+import 'core/landing_route.dart';
 import 'core/observability.dart';
 import 'core/service_locator.dart';
 import 'services/cookie_consent_service.dart';
@@ -39,6 +40,16 @@ Future<void> main() async {
 
   final notifications = sl<NotificationService>();
   await notifications.init();
+
+  // Link de divulgação (#/landing): visitante que chega por um post, WhatsApp
+  // ou cartão digital cai na página de apresentação em vez do BootLoader.
+  // O fragmento já é limpo da URL (sem recarregar) para que um F5 depois de
+  // "Abrir o app" caia direto no aplicativo — não na landing de novo.
+  if (isLandingUrl()) {
+    clearLandingFragment();
+    runLanding(onEnterApp: () => runBootLoader(notifications));
+    return;
+  }
 
   // Toda abertura (web e nativo) passa pelo BootLoader — tela de
   // carregamento com porcentagem 0–100% que PARA ao chegar a 100% e mostra

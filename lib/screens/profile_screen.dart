@@ -28,6 +28,7 @@ import 'profile/profile_validators.dart';
 import 'profile/widgets/emergency_card.dart';
 import 'profile/widgets/emergency_contact_dialog.dart';
 import 'profile/widgets/emergency_contacts_card.dart';
+import 'profile/widgets/profile_about_card.dart';
 import 'profile/widgets/profile_backup_card.dart';
 import 'profile/widgets/profile_form_card.dart';
 import 'profile/widgets/profile_privacy_card.dart';
@@ -650,6 +651,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ProfilePrivacyCard(onDeleteAll: _confirmDeleteAllData),
                     const SizedBox(height: 18),
                   ],
+                  const SizedBox(height: 20),
+                  const SectionHeader(title: 'Sobre o app'),
+                  const SizedBox(height: 10),
+                  const ProfileAboutCard(),
+                  const SizedBox(height: 18),
                   Center(
                     child: Text(
                       'Remédio na Hora v3.0',

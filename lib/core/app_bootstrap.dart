@@ -16,6 +16,7 @@ import '../providers/lab_result_provider.dart';
 import '../providers/therapy_provider.dart';
 import '../providers/user_profile_provider.dart';
 import '../models/user_profile.dart';
+import '../screens/landing/landing_screen.dart';
 import '../screens/main_shell.dart';
 import '../screens/profile/profile_setup_screen.dart';
 import '../services/consultation_storage_service.dart';
@@ -146,6 +147,18 @@ void runFirstRunProfileSetup(NotificationService notifications) {
             ),
       ),
     ),
+  );
+}
+
+/// Mostra a landing page de divulgação (`#/landing`) — rota de entrada para
+/// visitantes que chegam por links de divulgação (redes sociais, WhatsApp,
+/// cartão digital). Somente informativa: o botão "Abrir o app" (e os demais
+/// CTAs) chamam [onEnterApp], que devolve o controle ao fluxo normal
+/// ([runBootLoader]) — o BootLoader continua sendo a única porta de entrada
+/// do aplicativo em si.
+void runLanding({required VoidCallback onEnterApp}) {
+  runApp(
+    _materialApp(home: LandingScreen(onEnterApp: onEnterApp)),
   );
 }
 
