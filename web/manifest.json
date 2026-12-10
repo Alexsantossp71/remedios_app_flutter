@@ -1,13 +1,14 @@
 {
-    "name": "remedios_app_flutter",
-    "short_name": "remedios_app_flutter",
+    "name": "Remédio na Hora",
+    "short_name": "Remédio na Hora",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F5F8FC",
+    "theme_color": "#15857A",
+    "description": "Organize medicamentos, consultas, exames e laudos. Criptografado, offline, sem nuvem — seus dados ficam só no seu dispositivo.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
+    "lang": "pt-BR",
     "icons": [
         {
             "src": "icons/Icon-192.png",

@@ -51,6 +51,14 @@ Future<void> main() async {
     return;
   }
 
+  // Termos de Uso públicos (#/termos): endereço do documento legal citado
+  // em lojas e divulgação — o visitante lê o texto sem passar pelo
+  // BootLoader. O fragmento NÃO é limpo: F5 permanece nos Termos.
+  if (isTermsUrl()) {
+    runTerms(onEnterApp: () => runBootLoader(notifications));
+    return;
+  }
+
   // Toda abertura (web e nativo) passa pelo BootLoader — tela de
   // carregamento com porcentagem 0–100% que PARA ao chegar a 100% e mostra
   // os botões "Entrar" (cofre + convite de perfil na 1ª interação / app

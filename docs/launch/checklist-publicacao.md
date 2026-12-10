@@ -75,9 +75,9 @@ ordem sugerida:
       screenshots (mín. 2; capturar de celular real, tema claro), categoria
       "Medicina" / "Saúde e fitness".
 - [ ] **URL da Política de Privacidade (obrigatória)**: apontar para a
-      página de privacidade — opção simples: publicar o conteúdo do aviso de
-      privacidade + Termos numa rota pública do site (ex.: `#/termos`) ou num
-      Notion/Google Docs público; ideal: rota própria no app.
+      página de privacidade — a rota pública **`#/termos`** já existe (o
+      documento abre direto, sem cofre, e F5 permanece nele); usar
+      `https://<domínio>/#/termos` na ficha da loja.
 - [ ] Classificação de conteúdo (questionário IARC) e declaração " Saúde":
       apps de saúde podem exigir declarações extras — o app não faz
       diagnóstico nem vende medicamento (defesa nos Termos §2).
@@ -90,9 +90,9 @@ ordem sugerida:
       dias úteis — não prometer data de lançamento antes de passar.
 
 Alternativas/adições:
-- [ ] Web app "instalável" (PWA): `web/manifest.json` está desatualizado
-      (nome/theme errados) — atualizar nome para "Remédio na Hora" e
-      theme_color para a paleta V5 (`#15857A`/`#0F766E`) antes de divulgar.
+- [x] Web app "instalável" (PWA): `web/manifest.json` atualizado — nome
+      "Remédio na Hora", theme_color `#15857A`, background `#F5F8FC` e
+      descrição da proposta (deploy a partir do commit da rota `#/termos`).
 - [ ] iOS: exige Mac + conta Apple Developer (US$ 99/ano) — decidir depois
       da tração Android/web.
 

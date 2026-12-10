@@ -18,6 +18,7 @@ import '../providers/user_profile_provider.dart';
 import '../models/user_profile.dart';
 import '../screens/landing/landing_screen.dart';
 import '../screens/main_shell.dart';
+import '../screens/terms_screen.dart';
 import '../screens/profile/profile_setup_screen.dart';
 import '../services/consultation_storage_service.dart';
 import '../services/database_key/database_key_service.dart';
@@ -159,6 +160,20 @@ void runFirstRunProfileSetup(NotificationService notifications) {
 void runLanding({required VoidCallback onEnterApp}) {
   runApp(
     _materialApp(home: LandingScreen(onEnterApp: onEnterApp)),
+  );
+}
+
+/// Mostra os Termos de Uso na rota pública `#/termos` — URL do documento
+/// legal citada em lojas (a Play Store exige endereço acessível da
+/// política), contratos e divulgação. O visitante chega direto no texto,
+/// sem passar pelo BootLoader; "Abrir o app" na barra chama [onEnterApp],
+/// devolvendo o controle ao fluxo normal.
+///
+/// Diferente da landing, o fragmento NÃO é limpo da URL: recarregar a
+/// página (F5) deve permanecer nos Termos — é o endereço publicado.
+void runTerms({required VoidCallback onEnterApp}) {
+  runApp(
+    _materialApp(home: TermsScreen(onEnterApp: onEnterApp)),
   );
 }
 

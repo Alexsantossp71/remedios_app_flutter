@@ -77,4 +77,31 @@ void main() {
     expect(allText, contains('NÃO é um dispositivo médico')); // aviso de saúde
     expect(allText, contains('192 (SAMU)'));
   });
+
+  testWidgets('termos: sem onEnterApp não há CTA (navegação interna)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: TermsScreen()));
+    await tester.pumpAndSettle();
+
+    // Aberta pelo Perfil/landing: a seta de voltar basta — sem "Abrir o app".
+    expect(find.text('Abrir o app'), findsNothing);
+  });
+
+  testWidgets('termos: rota pública #/termos exibe CTA que dispara onEnterApp',
+      (tester) async {
+    var entered = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TermsScreen(onEnterApp: () => entered = true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Rota pública: o visitante que chegou só para ler pode seguir ao app.
+    expect(find.text('Abrir o app'), findsOneWidget);
+    await tester.tap(find.text('Abrir o app'));
+    await tester.pumpAndSettle();
+    expect(entered, isTrue);
+  });
 }

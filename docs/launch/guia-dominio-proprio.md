@@ -81,6 +81,8 @@ Com o domínio no ar, atualize e suba:
 
 - [ ] `https://remedionahora.com.br` abre o BootLoader normal (cofre OK).
 - [ ] `https://remedionahora.com.br/#/landing` abre a landing.
+- [ ] `https://remedionahora.com.br/#/termos` abre os Termos de Uso (rota
+      pública — é a URL a citar na Play Store).
 - [ ] `www.` redireciona para o apex.
 - [ ] HTTP → HTTPS redireciona (a Vercel faz por padrão).
 - [ ] Leitura de receita por foto funciona no novo domínio (Worker

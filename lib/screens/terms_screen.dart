@@ -8,10 +8,18 @@ import '../core/legal/terms_of_use.dart';
 /// com o mesmo padrão de leitura do perfil (coluna única, largura máxima de
 /// conforto, tema claro/escuro automático).
 ///
-/// Aberta a partir de: card "Sobre o app" no Perfil e rodapé da landing
-/// (`#/landing`). Segue o mesmo padrão visual das telas de registro.
+/// Aberta a partir de: card "Sobre o app" no Perfil, rodapé da landing
+/// (`#/landing`) e diretamente pela URL pública `#/termos` — usada como
+/// endereço do documento legal em lojas e divulgação. Segue o mesmo padrão
+/// visual das telas de registro.
 class TermsScreen extends StatelessWidget {
-  const TermsScreen({super.key});
+  const TermsScreen({super.key, this.onEnterApp});
+
+  /// Quando informado (rota pública `#/termos`), exibe o botão "Abrir o
+  /// app" na barra — o visitante que chegou só para ler os Termos pode
+  /// seguir para o fluxo normal (BootLoader). Nulo quando aberta por
+  /// navegação interna (Perfil/landing): a seta de voltar já basta.
+  final VoidCallback? onEnterApp;
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +27,17 @@ class TermsScreen extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Termos de Uso')),
+      appBar: AppBar(
+        title: const Text('Termos de Uso'),
+        actions: [
+          if (onEnterApp != null)
+            TextButton(
+              key: const ValueKey('terms-enter-app'),
+              onPressed: onEnterApp,
+              child: const Text('Abrir o app'),
+            ),
+        ],
+      ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
