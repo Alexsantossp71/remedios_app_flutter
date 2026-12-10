@@ -65,7 +65,7 @@ void main() {
     expect(isTermsUrl(), isFalse);
   });
 
-  test('clearLandingFragment é no-op seguro fora do web', () {
-    expect(() => clearLandingFragment(), returnsNormally);
+  test('clearPublicFragment é no-op seguro fora do web', () {
+    expect(() => clearPublicFragment(), returnsNormally);
   });
 }

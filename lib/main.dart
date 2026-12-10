@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_web_plugins/url_strategy.dart' show setUrlStrategy;
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/app_bootstrap.dart';
@@ -25,6 +26,15 @@ Future<void> main() async {
   // reader (VoiceOver/NVDA), isso é gap de acessibilidade.
   if (kIsWeb) {
     await SystemChannels.accessibility.send('enable');
+
+    // URLs publicadas (#/landing e #/termos): sem isso, a engine web
+    // "envelopa" a entrada de histórico na inicialização e limpa o
+    // fragmento da URL (replaceState para o pathname) — o F5 em #/termos
+    // cairia no BootLoader em vez dos Termos, quebrando o requisito da
+    // Play Store (URL pública e estável da política). Com estratégia nula
+    // a framework não toca na URL: o fragmento fica intacto e quem decide
+    // o que fazer com ele é o app (landing limpa; termos mantém).
+    setUrlStrategy(null);
   }
 
   setupServiceLocator();
@@ -46,16 +56,22 @@ Future<void> main() async {
   // O fragmento já é limpo da URL (sem recarregar) para que um F5 depois de
   // "Abrir o app" caia direto no aplicativo — não na landing de novo.
   if (isLandingUrl()) {
-    clearLandingFragment();
+    clearPublicFragment();
     runLanding(onEnterApp: () => runBootLoader(notifications));
     return;
   }
 
   // Termos de Uso públicos (#/termos): endereço do documento legal citado
   // em lojas e divulgação — o visitante lê o texto sem passar pelo
-  // BootLoader. O fragmento NÃO é limpo: F5 permanece nos Termos.
+  // BootLoader. O fragmento permanece na URL durante a leitura (F5 reabre
+  // os Termos); só é limpo quando o visitante opta por entrar no app.
   if (isTermsUrl()) {
-    runTerms(onEnterApp: () => runBootLoader(notifications));
+    runTerms(
+      onEnterApp: () {
+        clearPublicFragment();
+        runBootLoader(notifications);
+      },
+    );
     return;
   }
 

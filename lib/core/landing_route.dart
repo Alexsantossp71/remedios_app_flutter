@@ -53,15 +53,20 @@ bool isLandingUrl() => kIsWeb && isLandingRoute(Uri.base);
 /// Resolve true apenas em web quando a URL atual aponta para os Termos.
 bool isTermsUrl() => kIsWeb && isTermsRoute(Uri.base);
 
-/// Remove o fragmento público (`#/landing`) da barra de endereço (web) sem
-/// recarregar a página. Chamado no boot e ao clicar em "Abrir o app", para
-/// que um F5 depois da visita caia direto no app — não na landing de novo.
+/// Remove o fragmento público (`#/landing` ou `#/termos`) da barra de
+/// endereço (web) sem recarregar a página.
 ///
-/// NÃO é usado para `#/termos`: a URL dos Termos é citada em lojas e
-/// documentos, então recarregar a página deve permanecer nos Termos.
+/// Dois usos:
+/// - No boot da landing: um F5 depois da visita cai direto no app — não na
+///   landing de novo.
+/// - Ao sair dos Termos via "Abrir o app": um F5 dentro do aplicativo não
+///   deve devolver o usuário à tela de leitura dos Termos.
+///
+/// A URL PUBLICADA `#/termos` em si permanece intacta enquanto o visitante
+/// está lendo (o fragmento só é limpo ao sair para o app).
 ///
 /// No-op em plataformas nativas (não há barra de endereço para limpar).
-void clearLandingFragment() {
+void clearPublicFragment() {
   if (!kIsWeb) return;
   replaceStateWithoutFragment();
 }
