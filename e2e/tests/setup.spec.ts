@@ -191,15 +191,19 @@ test.describe('First-run profile invitation (after vault creation)', () => {
     const nome = page.getByRole('textbox', { name: /^Nome/ }).first();
     await fillFlutterField(page, nome, 'Ana Teste');
 
-    // …and one allergy chip. The list-editor inputs carry no accessible
-    // name (the InputDecorator label merges into a group), so click the
-    // input by coordinates (1280x720 viewport) and submit with Enter
-    // (onSubmitted adds the chip, same as the ⊕ button).
-    await page.mouse.click(550, 528);
-    await page.waitForTimeout(400);
-    await page.keyboard.type('Dipirona', { delay: 40 });
-    await page.waitForTimeout(300);
-    await page.keyboard.press('Enter');
+    // …and one allergy chip. The list-editor input is reachable by its
+    // accessible name (the hint doubles as aria-label — "Ex: Dipirona,
+    // frutos do mar"). Before the onboarding mounted its whole column
+    // (a11y fix F3, 25/12/2026) this needed a raw coordinate click, which
+    // silently broke when the full-column semantics inputs took over the
+    // raw DOM focus; the role-based click goes through the framework's tap
+    // pipeline and keeps working. Submit with Enter (onSubmitted adds the
+    // chip, same as the ⊕ button).
+    const alergias = page
+      .getByRole('textbox', { name: 'Ex: Dipirona, frutos do mar' })
+      .first();
+    await fillFlutterField(page, alergias, 'Dipirona');
+    await alergias.press('Enter');
     await page.waitForTimeout(400);
 
     // Consent + save (match by the LGPD label — allergy chips are also

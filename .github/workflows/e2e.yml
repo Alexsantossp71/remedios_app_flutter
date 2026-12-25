@@ -75,13 +75,15 @@ jobs:
       # O playwright.config.ts gerencia o próprio servidor (http-server em
       # 127.0.0.1:5000, com reuseExistingServer) e valida que build/web existe.
       #
-      # Cobertura: roda tests/setup.spec.ts (5 testes sincronizados à UI de 4
-      # abas pós-P2-1). As demais suítes (doctors/medicines/consultations/
-      # health-plans) ainda referenciam a UI de 6 abas e foram excluídas até
-      # sincronização — ver PR que introduziu este workflow.
+      # Cobertura (achado F7 da avaliação de 25/12/2026): setup.spec.ts
+      # (configuração sincronizada à UI de 4 abas pós-P2-1), landing.spec.ts
+      # e terms.spec.ts — as rotas públicas (#/landing e #/termos), que são
+      # independentes da UI de abas e eram executadas só localmente.
+      # As demais suítes (doctors/medicines/consultations/health-plans)
+      # continuam excluídas até sincronização com a UI de 4 abas.
       - name: Run Playwright tests
         working-directory: e2e
-        run: npx playwright test tests/setup.spec.ts
+        run: npx playwright test tests/setup.spec.ts tests/landing.spec.ts tests/terms.spec.ts
 
       - name: Upload Playwright report
         if: always()
