@@ -35,15 +35,32 @@ void main() {
     test('teto por etapa: 1/3 concluída trava em 33%', () {
       // ease-out cúbico em t=1.0 → 100%, mas o teto de 1/3 é 33.
       expect(
-        bootProgress(elapsed: const Duration(milliseconds: 1800), stepsDone: 1),
+        bootProgress(
+          elapsed: const Duration(milliseconds: 1800),
+          stepsDone: 1,
+          totalSteps: 3,
+        ),
         33,
       );
     });
 
     test('teto por etapa: 2/3 concluídas trava em 66%', () {
       expect(
-        bootProgress(elapsed: const Duration(milliseconds: 1800), stepsDone: 2),
+        bootProgress(
+          elapsed: const Duration(milliseconds: 1800),
+          stepsDone: 2,
+          totalSteps: 3,
+        ),
         66,
+      );
+    });
+
+    test('default de 2 etapas: 1/2 concluída trava em 50%', () {
+      // Sem totalSteps explícito, o default é bootStepLabels.length (2 — o
+      // catálogo saiu do boot, achado F4).
+      expect(
+        bootProgress(elapsed: const Duration(milliseconds: 1800), stepsDone: 1),
+        50,
       );
     });
 
@@ -77,9 +94,13 @@ void main() {
     });
 
     test('parcela de tempo nunca passa do teto das etapas', () {
-      // t=0.9 → ease-out ≈ 99,9% → 100 arredondado; teto de 2 etapas é 66.
+      // t=0.9 → ease-out ≈ 99,9% → 100 arredondado; teto de 2/3 é 66.
       expect(
-        bootProgress(elapsed: const Duration(milliseconds: 1620), stepsDone: 2),
+        bootProgress(
+          elapsed: const Duration(milliseconds: 1620),
+          stepsDone: 2,
+          totalSteps: 3,
+        ),
         66,
       );
     });
@@ -109,11 +130,12 @@ void main() {
   });
 
   group('constantes do boot', () {
-    test('três etapas com rótulos pt-BR e label final "Tudo pronto!"', () {
-      expect(bootStepLabels.length, 3);
+    test('duas etapas com rótulos pt-BR e label final "Tudo pronto!"', () {
+      // O catálogo de medicamentos saiu do boot (vira carga sob demanda na
+      // primeira busca de medicamento — achado F4 da avaliação de 25/12/2026).
+      expect(bootStepLabels.length, 2);
       expect(bootStepLabels.first, contains('armazenamento'));
-      expect(bootStepLabels[1], contains('offline'));
-      expect(bootStepLabels.last, contains('dados'));
+      expect(bootStepLabels.last, contains('offline'));
       expect(bootDoneLabel, 'Tudo pronto!');
     });
 

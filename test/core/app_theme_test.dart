@@ -61,7 +61,9 @@ void main() {
   group('AppTheme.v3 legado', () {
     test('continua compilando com a identidade original intacta', () {
       final v3 = AppTheme.v3();
-      expect(v3.textTheme.bodyMedium?.fontFamily, 'Nunito');
+      // A tipografia era Nunito; com a remoção da Nunito do bundle (peso
+      // morto, achado F4), o legado segue na Inter — única família do app.
+      expect(v3.textTheme.bodyMedium?.fontFamily, 'Inter');
       expect(
         v3.extension<AppSemanticColors>()!.danger,
         const Color(0xFFD64545),

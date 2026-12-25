@@ -9,8 +9,12 @@
 ///    persistimento básico está vivo antes de qualquer tela tocar nele.
 /// 2. **Preparando o modo offline…** — inicializa a base de fusos horários
 ///    usada pelo planejador de lembretes de dose (offline-first).
-/// 3. **Carregando seus dados…** — pré-carrega o catálogo de medicamentos
-///    (asset JSON) que as telas de tratamento consomem.
+///
+/// O catálogo de medicamentos (495 KB) NÃO é mais uma etapa de boot: é
+/// carregado sob demanda na primeira abertura da busca de medicamento
+/// (MedicineData.load() com cache) — o formulário de tratamento e a
+/// conferência de receita já chamam esse cache (avaliação de 25/12/2026,
+/// achado F4).
 ///
 /// Falha em uma etapa não bloqueia o app: o BootLoader trata erro/timeout
 /// como etapa concluída (fail-open) e segue para a próxima.
@@ -19,7 +23,6 @@ library;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 
-import '../../data/medicine_data.dart';
 import 'boot_progress.dart' show bootStepLabels;
 
 // Reexportado para que testes que mockam etapas usem os mesmos rótulos
@@ -47,9 +50,5 @@ List<BootStep> buildBootSteps() => <BootStep>[
   BootStep(bootStepLabels[1], () async {
     // Base de fusos usada pelo planejador de lembretes (dose_notification_planner).
     tz_data.initializeTimeZones();
-  }),
-  BootStep(bootStepLabels[2], () async {
-    // Pré-carrega o catálogo de medicamentos (MedicineData faz cache).
-    await MedicineData.load();
   }),
 ];

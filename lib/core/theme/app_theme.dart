@@ -123,9 +123,11 @@ class AppTheme {
     );
   }
 
-  /// V3 — "Clínico calmo": azul de confiança profundo + verde-saúde,
-  /// tipografia Nunito. Tema claro. Mantido como legado (o tema ativo é o
-  /// V5, que replica a identidade visual do PWA).
+  /// V3 — "Clínico calmo": azul de confiança profundo + verde-saúde.
+  /// Tema claro. Mantido como legado (o tema ativo é o V5, que replica a
+  /// identidade visual do PWA). A tipografia era Nunito; com a remoção da
+  /// Nunito do bundle (peso morto — nenhum tema ativo a usava, achado F4),
+  /// o legado segue na Inter, única família de texto do app.
   static ThemeData v3() {
     return _buildTheme(
       seedColor: const Color(0xFF1E5BA8),
@@ -134,7 +136,7 @@ class AppTheme {
       titleColor: const Color(0xFF0F2A52),
       cardColor: Colors.white,
       navColor: Colors.white,
-      fontFamily: 'Nunito',
+      fontFamily: 'Inter',
       inputRadius: 16,
       cardRadius: 24,
       semantic: const AppSemanticColors(
@@ -159,7 +161,7 @@ class AppTheme {
       titleColor: const Color(0xFFE7F0FB),
       cardColor: const Color(0xFF17233A),
       navColor: const Color(0xFF142032),
-      fontFamily: 'Nunito',
+      fontFamily: 'Inter',
       inputRadius: 16,
       cardRadius: 24,
       semantic: const AppSemanticColors(

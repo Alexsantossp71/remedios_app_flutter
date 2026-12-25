@@ -38,7 +38,6 @@ const Duration bootDoneHold = Duration(milliseconds: 450);
 const List<String> bootStepLabels = <String>[
   'Verificando armazenamento local…',
   'Preparando o modo offline…',
-  'Carregando seus dados…',
 ];
 
 /// Rótulo exibido quando o progresso chega a 100%.

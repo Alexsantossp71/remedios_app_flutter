@@ -293,7 +293,7 @@ void main() {
   group('buildBootSteps — etapas reais executam sem erro', () {
     // test() puro (não testWidgets): as tarefas fazem I/O real de asset e
     // de storage, que não completa dentro do FakeAsync de testWidgets.
-    test('todas as três etapas reais completam', () async {
+    test('todas as etapas reais completam', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final steps = buildBootSteps();
       expect(steps.length, bootStepLabels.length);

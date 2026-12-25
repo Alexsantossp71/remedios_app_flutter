@@ -54,9 +54,11 @@ void main() {
   });
 
   group('Tema V3 legado segue compilando com a identidade original', () {
-    test('Nunito e azul de confiança intactos', () {
+    test('azul de confiança intacto e tipografia na família única (Inter)', () {
       final v3 = AppTheme.v3();
-      expect(v3.textTheme.bodyMedium?.fontFamily, 'Nunito');
+      // A tipografia era Nunito; com a remoção da Nunito do bundle (peso
+      // morto, achado F4), o legado segue na Inter.
+      expect(v3.textTheme.bodyMedium?.fontFamily, 'Inter');
       expect(
         v3.extension<AppSemanticColors>()!.danger,
         const Color(0xFFD64545),
