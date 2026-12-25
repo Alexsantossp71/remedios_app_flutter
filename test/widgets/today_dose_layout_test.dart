@@ -164,6 +164,15 @@ void main() {
       });
 
       // Estatísticas só aparecem com consultas cadastradas (FK para doctors).
+      // Datas RELATIVAS ao agora: duas consultas em dias passados
+      // (2 e 5 dias atrás) mantêm pastCount == 2 — o label do StatCard é
+      // plural ("consultas no histórico") hoje e daqui a anos. A versão
+      // anterior semeava DateTime(2026, 12, 10) fixo e só passava no dia
+      // 10/12/2026: a exclusão de "mesmo dia" em pastConsultations fazia
+      // pastCount == 0 (plural) naquele dia, e 1 (singular, quebrando a
+      // expectativa) em qualquer execução posterior — teste-bomba-relógio
+      // descoberto na avaliação de 25/12/2026.
+      final now = DateTime.now();
       await tester.runAsync(() async {
         await doctors.saveDoctor(
           const Doctor(
@@ -175,8 +184,23 @@ void main() {
         await consultations.saveConsultation(
           Consultation.create(
             doctorId: 'd1',
-            date: DateTime(2026, 12, 10, 10, 30),
+            date: DateTime(
+              now.year,
+              now.month,
+              now.day,
+            ).subtract(const Duration(days: 2)),
             title: 'Cardiologia',
+          ),
+        );
+        await consultations.saveConsultation(
+          Consultation.create(
+            doctorId: 'd1',
+            date: DateTime(
+              now.year,
+              now.month,
+              now.day,
+            ).subtract(const Duration(days: 5)),
+            title: 'Retorno',
           ),
         );
       });
