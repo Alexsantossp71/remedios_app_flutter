@@ -42,30 +42,29 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('passo 3 tem a seção "Quem receitou" com data da receita', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: TreatmentFormDialog())),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'passo 3 tem a seção "Quem receitou (opcional)" com data da receita',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: TreatmentFormDialog())),
+      );
+      await tester.pumpAndSettle();
 
-    await tester.enterText(find.byType(TextField).first, 'LOSARTANA');
-    await tester.tap(find.text('Continuar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continuar'));
-    await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'LOSARTANA');
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Quem receitou'), findsOneWidget);
-    expect(
-      find.text(
-        'Fica no registro do tratamento: quem prescreveu e em que dia.',
-      ),
-      findsOneWidget,
-    );
-    expect(find.text('Médico que receitou'), findsOneWidget);
-    expect(find.textContaining('Receita emitida em'), findsOneWidget);
-  });
+      expect(find.text('Quem receitou (opcional)'), findsOneWidget);
+      expect(
+        find.textContaining('Para remédios de venda livre'),
+        findsOneWidget,
+      );
+      expect(find.text('Médico que receitou'), findsOneWidget);
+      expect(find.textContaining('Receita emitida em'), findsOneWidget);
+    },
+  );
 
   testWidgets('médico digitado vira registro no tratamento salvo', (
     tester,
@@ -150,7 +149,55 @@ void main() {
     expect(find.text('SP'), findsWidgets);
   });
 
-  testWidgets('sem médico trava o salvar com aviso claro', (tester) async {
+  testWidgets('sem médico salva normalmente (remédio de venda livre)', (
+    tester,
+  ) async {
+    Treatment? saved;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              saved = await showDialog<Treatment>(
+                context: context,
+                builder: (_) => const TreatmentFormDialog(
+                  draft: TreatmentDraft(
+                    name: 'DIPIRONA',
+                    dosage: '500MG',
+                    presentation: 'comprimido',
+                    doseTimes: [DoseTime(hour: 8, minute: 0)],
+                  ),
+                ),
+              );
+            },
+            child: const Text('abrir'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Salvar'));
+    await tester.pumpAndSettle();
+
+    // Achado F8: remédio de venda livre não tem prescritor — salvar sem
+    // médico funciona e o tratamento nasce sem prescrição registrada.
+    expect(saved, isNotNull);
+    expect(saved!.hasPrescriber, isFalse);
+    expect(saved!.prescriberName, isEmpty);
+    expect(saved!.prescriberDoctorId, isNull);
+    expect(saved!.prescribedOn, isNull);
+  });
+
+  testWidgets('CRM sem nome não salva — trecho incompleto avisa', (
+    tester,
+  ) async {
     await openForm(
       tester,
       draft: const TreatmentDraft(
@@ -169,9 +216,12 @@ void main() {
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
 
-    // Não salvou: o passo continua na tela com o aviso — "quem receitou"
-    // é obrigatório, CRM sozinho não basta.
-    expect(find.text('Informe o médico que receitou.'), findsOneWidget);
+    // Não salvou: CRM ou UF digitados sem nome não fazem sentido — o passo
+    // continua na tela com o aviso.
+    expect(
+      find.textContaining('Informe o nome de quem receitou'),
+      findsOneWidget,
+    );
     expect(find.text('Salvar'), findsOneWidget);
   });
 
@@ -188,12 +238,13 @@ void main() {
       ),
     );
 
-    // Sem catálogo, a seção obrigatória não é beco sem saída: traz o
-    // banner com o botão que cadastra o médico ali mesmo.
+    // Sem catálogo, quem quiser registrar o prescritor não fica sem saída:
+    // traz o banner com o botão que cadastra o médico ali mesmo — e a copy
+    // deixa claro que é opcional.
     expect(
       find.text(
-        'Nenhum médico cadastrado. O médico é obrigatório — cadastre aqui '
-        'para continuar.',
+        'Nenhum médico cadastrado. Para registrar quem receitou, cadastre '
+        'aqui — opcional para remédios de venda livre.',
       ),
       findsOneWidget,
     );

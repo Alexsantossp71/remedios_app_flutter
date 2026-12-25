@@ -13,9 +13,11 @@ import 'stepped_form_sheet.dart';
 /// devolve quem foi salvo. O formulário chamador seleciona o médico novo
 /// na hora — o usuário não recomeça o que já tinha digitado.
 ///
-/// Regra do produto: consulta, tratamento e exame exigem médico cadastrado
-/// antes de serem salvos — este helper é o que torna a exigência possível
-/// sem virar beco sem saída dentro do formulário.
+/// Regra do produto: consulta e exame exigem médico cadastrado antes de
+/// serem salvos. O trecho "Quem receitou" do tratamento é OPCIONAL desde a
+/// avaliação de 25/12/2026 (achado F8: remédios de venda livre não têm
+/// prescritor) — mas o banner continua disponível ali para facilitar o
+/// cadastro quando o usuário quer registrar quem receitou.
 ///
 /// [draft] pré-preenche o formulário de médico (ex.: nome lido da receita
 /// ou já digitado em "quem receitou") — preencher não é salvar; a
@@ -36,21 +38,27 @@ Future<Doctor?> createDoctorInline(
 }
 
 /// Aviso "nenhum médico cadastrado" com o botão que resolve ali mesmo.
-/// Usado nos formulários que exigem médico (consulta, exame e o trecho
-/// "Quem receitou" do tratamento quando o catálogo está vazio). Ao salvar
-/// o médico novo, [onDoctorCreated] entrega o médico já gravado no
-/// catálogo para o formulário selecionar.
+/// Usado nos formulários de consulta e exame (médico obrigatório) e no
+/// trecho "Quem receitou" do tratamento (opcional) quando o catálogo está
+/// vazio. [message] permite ajustar a copy por contexto. Ao salvar o
+/// médico novo, [onDoctorCreated] entrega o médico já gravado no catálogo
+/// para o formulário selecionar.
 class InlineDoctorBanner extends StatelessWidget {
   const InlineDoctorBanner({
     super.key,
     this.draft,
     required this.onDoctorCreated,
+    this.message,
   });
 
   /// Pré-preenchimento opcional do formulário de médico.
   final DoctorDraft? draft;
 
   final ValueChanged<Doctor> onDoctorCreated;
+
+  /// Copy do aviso. Nula usa a padrão dos formulários com médico
+  /// obrigatório (consulta/exame); o tratamento passa a copy opcional.
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -71,8 +79,9 @@ class InlineDoctorBanner extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm + 2),
               Expanded(
                 child: Text(
-                  'Nenhum médico cadastrado. O médico é obrigatório — '
-                  'cadastre aqui para continuar.',
+                  message ??
+                      'Nenhum médico cadastrado. O médico é obrigatório — '
+                          'cadastre aqui para continuar.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onErrorContainer,
                   ),

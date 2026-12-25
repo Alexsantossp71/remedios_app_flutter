@@ -138,7 +138,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
-    // "Quem receitou" é obrigatório: preenche o médico antes de salvar.
+    // "Quem receitou" é opcional: o fluxo abaixo registra o médico só
+    // para provar que preencher continua funcionando.
     await tester.ensureVisible(
       find.widgetWithText(TextField, 'Médico que receitou'),
     );

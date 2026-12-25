@@ -485,7 +485,7 @@ class _TreatmentFormDialogState extends State<TreatmentFormDialog> {
         _validNumber(_thresholdController.text) != null) {
       return;
     }
-    if (_validatePrescriber() != null) return;
+    if (_validatePrescriberFragments() != null) return;
 
     int? parseOptionalInt(String value) =>
         value.trim().isEmpty ? null : int.tryParse(value.trim());
@@ -528,7 +528,8 @@ class _TreatmentFormDialogState extends State<TreatmentFormDialog> {
       title: _isEditing ? 'Editar tratamento' : 'Novo tratamento',
       intro:
           'Três passos rápidos: o remédio, os horários e por quanto tempo. '
-          'No fim, registre quem receitou.',
+          'No fim, registre quem receitou — opcional para remédios de venda '
+          'livre.',
       saveLabel: 'Salvar',
       steps: [
         // ── Passo 1: o medicamento ─────────────────────────────────────────
@@ -673,13 +674,13 @@ class _TreatmentFormDialogState extends State<TreatmentFormDialog> {
             _buildUpcomingPreview(),
           ],
         ),
-        // ── Passo 3: duração, estoque e quem receitou ──────────────────────
+        // ── Passo 3: duração, estoque e quem receitou ─────────────────────
         FormStep(
           title: 'Duração, estoque e receita',
           validate: () =>
               _validNumber(_stockController.text) ??
               _validNumber(_thresholdController.text) ??
-              _validatePrescriber(),
+              _validatePrescriberFragments(),
           children: [
             Row(
               children: [
@@ -756,13 +757,17 @@ class _TreatmentFormDialogState extends State<TreatmentFormDialog> {
     );
   }
 
-  /// "Quem receitou" é OBRIGATÓRIO (regra do produto: tratamento nasce
-  /// sabendo quem prescreveu e em que dia). Escolhe do catálogo, cadastra
-  /// inline ou digita — o que não pode é ficar sem.
-  String? _validatePrescriber() {
+  /// "Quem receitou" é OPCIONAL (regra do produto desde a avaliação de
+  /// 25/12/2026, achado F8): remédios de venda livre não têm prescritor.
+  /// O que continua bloqueando é trecho incompleto — CRM ou UF digitados
+  /// sem nome não fazem sentido: ou preenche o nome, ou limpa o resto.
+  String? _validatePrescriberFragments() {
     final name = _prescriberNameController.text.trim();
-    if (name.isEmpty) {
-      return 'Informe o médico que receitou.';
+    final crm = _prescriberCrmController.text.trim();
+    final uf = _prescriberUfController.text.trim();
+    if (name.isEmpty && (crm.isNotEmpty || uf.isNotEmpty)) {
+      return 'Informe o nome de quem receitou — ou apague CRM/UF se não '
+          'houver receita.';
     }
     return null;
   }
@@ -772,7 +777,7 @@ class _TreatmentFormDialogState extends State<TreatmentFormDialog> {
       '${_prescribedOn.month.toString().padLeft(2, '0')}/'
       '${_prescribedOn.year}';
 
-  /// Seção "Quem receitou" (obrigatório): escolhe do catálogo, cadastra o
+  /// Seção "Quem receitou" (opcional): escolhe do catálogo, cadastra o
   /// médico ali mesmo ou digita, com a data da receita; na edição, o
   /// histórico fica à disposição aqui.
   Widget _buildPrescriberSection() {
@@ -782,25 +787,30 @@ class _TreatmentFormDialogState extends State<TreatmentFormDialog> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'Quem receitou',
+          'Quem receitou (opcional)',
           style: theme.textTheme.labelLarge?.copyWith(
             fontWeight: FontWeight.w800,
           ),
         ),
         const SizedBox(height: 4),
         Text(
-          'Fica no registro do tratamento: quem prescreveu e em que dia.',
+          'Para remédios de venda livre (dipirona, paracetamol…) não há '
+          'receita — pode salvar sem. Preencha quando houver prescrição: '
+          'quem prescreveu e em que dia fica no registro.',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
         if (_mergedCatalog.isEmpty) ...[
-          // Tratamento exige médico: com o catálogo vazio, o cadastro
-          // acontece ali mesmo — o nome já digitado vai pré-preenchido.
+          // Com o catálogo vazio, quem quiser registrar o prescritor
+          // cadastra ali mesmo — o nome já digitado vai pré-preenchido.
           InlineDoctorBanner(
             draft: _prescriberDraft,
             onDoctorCreated: _applyInlineDoctor,
+            message:
+                'Nenhum médico cadastrado. Para registrar quem receitou, '
+                'cadastre aqui — opcional para remédios de venda livre.',
           ),
           const SizedBox(height: AppSpacing.sm),
         ],
