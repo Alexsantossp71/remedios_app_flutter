@@ -13,8 +13,9 @@ import 'database_preservation.dart';
 import 'encrypted_database_opener.dart' show verifySqliteEncryptionOrThrow;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' show databaseFactoryFfi;
 
-/// Native (Android) implementation: file-based detection, backup, migration
-/// and swap. See [DatabaseMigrationIo] for the invariants.
+/// Native implementation (Android, iOS, macOS, Windows, Linux):
+/// file-based detection, backup, migration and swap. See [DatabaseMigrationIo]
+/// for the invariants.
 class DatabaseEncryptionServiceIo implements DatabaseEncryptionService {
   DatabaseEncryptionServiceIo({
     required this.keyService,
@@ -44,11 +45,9 @@ class DatabaseEncryptionServiceIo implements DatabaseEncryptionService {
 
   @override
   Future<EncryptionOpenPlan?> prepare() async {
-    // Scope guard: iOS/macOS are out of this delivery. They keep the legacy
-    // plaintext database, unchanged.
-    if (Platform.isIOS || Platform.isMacOS) {
-      return null;
-    }
+    // Todas as plataformas nativas seguem o mesmo fluxo cifrado desde a
+    // ativação iOS/macOS (ADR 0009) e Windows/Linux (ADR 0010): a DEK vem do
+    // cofre do SO e a migração legado→cifrado é Dart puro (dart:io + FFI).
 
     // 0. Fail-safe: refuse to run if the SQLite library ignores the cipher
     //    PRAGMAs (plaintext build). Data is never written pretending to be

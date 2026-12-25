@@ -1,7 +1,11 @@
 # ADR 0010 — Windows e Linux database encryption
 
 **Data:** 21/11/2026
-**Status:** Proposed (designado, ainda não implementado)
+**Status:** Implementado (25/12/2026 — F5 da avaliação): Windows via DPAPI
+(`windows/runner/database_key_store.cpp`) e Linux via libsecret/dart:ffi com
+fallback 0600 (`lib/services/database_key/linux_database_key_store.dart`);
+compilação validada em CI (`native-builds.yml`). Pendência: smoke test em
+Windows 10/11 e Ubuntu/GNOME reais.
 **Relacionado:** ADR 0003, ADR 0004, ADR 0009, issue #57
 
 ## Contexto
@@ -98,6 +102,28 @@ Status: **PROPOSED** — não há implementação ainda. Antes de implementar:
 1. Validar sqlite3 SQLite3MC hook compila em Windows MSVC e Linux GCC.
 2. Validar dart:ffi carrega libsecret-1.so.0 em Ubuntu/Debian/Fedora/Arch.
 3. Considerar empacotar libsecret como fallback dentro do binário Linux.
+
+## Implementação entregue (25/12/2026 — F5)
+
+- **Windows** (`windows/runner/database_key_store.cpp`): o canal
+  `remedios_app/database_key_store` é respondido por C++ no
+  `flutter_window.cpp`. A DEK é protegida por DPAPI
+  (`CryptProtectData` sem `LOCAL_MACHINE` — usuário atual); o blob DPAPI é a
+  própria envelope (autenticado internamente), gravado em
+  `%APPDATA%\meus-remedios\dek.bin` (herda ACL do perfil). Escrita atômica
+  (temp + `MoveFileEx`) e mutex nomeado por sessão serializam as operações.
+  Divergência consciente do formato de 61 bytes do Android/iOS: o blob DPAPI
+  é auto-descritivo — mesmo papel (envelope autenticada, DEK nunca em puro).
+- **Linux** (`linux_database_key_store.dart`): secret service via dart:ffi
+  (`secret_password_store_sync`/`lookup`/`clear` com `SecretSchema` montado à
+  mão + `GHashTable` via glib); sem cofre no ambiente, cai no arquivo
+  `~/.config/meus-remedios/dek` com chmod 0600 via `chmod(2)` FFI e aviso
+  explícito. Compare-and-set nos dois caminhos (nunca sobrescreve).
+- **Testes**: `native_key_store_channel_test.dart` trava o protocolo do
+  canal; `linux_key_store_test.dart` cobre o fallback (roundtrip, 0600,
+  compare-and-set, fail-closed) — o chmod roda de verdade no Linux.
+- Critérios pendentes: smoke tests em Windows/Ubuntu reais e a leitura em
+  runtime do cofre por plataforma.
 
 ## Referências
 

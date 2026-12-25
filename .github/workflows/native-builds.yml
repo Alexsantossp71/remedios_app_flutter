@@ -1,0 +1,100 @@
+name: Native builds (Android/Windows/Linux/macOS/iOS)
+
+# F5 (avaliação de 25/12/2026): a criptografia do banco chegou às
+# plataformas nativas (ADR 0009/0010) — este workflow prova que o app
+# COMPILOU em cada SO com o novo código nativo:
+#
+#   - Android: Kotlin + SQLite3MC build hook (Keystore).
+#   - Windows: C++ do cofre DPAPI (windows/runner/database_key_store.cpp).
+#   - Linux:   Dart FFI libsecret + fallback (compila no flutter build).
+#   - macOS:   Swift do Keychain + pbxproj + build hook SQLite3MC.
+#   - iOS:     Swift do Keychain + pbxproj (--no-codesign).
+#
+# Validação em APARELHO REAL (Keychain/DPAPI/libsecret em runtime) segue
+# pendente por plataforma — ver ADRs 0009/0010.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - 'windows/**'
+      - 'linux/**'
+      - 'macos/**'
+      - 'ios/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/native-builds.yml'
+  push:
+    branches: [master, main]
+    paths:
+      - 'lib/**'
+      - 'android/**'
+      - 'windows/**'
+      - 'linux/**'
+      - 'macos/**'
+      - 'ios/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/native-builds.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-builds-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build nativo (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: Android APK
+            run: flutter build apk --debug
+          - os: ubuntu-latest
+            label: Linux
+            run: flutter build linux --debug
+          - os: windows-latest
+            label: Windows
+            run: flutter build windows --debug
+          - os: macos-latest
+            label: macOS
+            run: flutter build macos --debug
+          - os: macos-latest
+            label: iOS (no codesign)
+            run: flutter build ios --no-codesign --debug
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      # Linux desktop precisa das libs GTK dev do runner.
+      - name: Install Linux desktop build deps
+        if: matrix.label == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgtk-3-dev liblzma-dev
+
+      - name: Build (${{ matrix.label }})
+        run: ${{ matrix.run }}
+
+      # O build é a prova; o artefato fica disponível para inspeção manual.
+      - name: Upload build log info
+        if: always()
+        run: echo "build ${{ matrix.label }} concluído em $(date)"

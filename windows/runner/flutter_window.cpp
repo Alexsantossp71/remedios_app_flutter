@@ -2,6 +2,7 @@
 
 #include <optional>
 
+#include "database_key_store.h"
 #include "flutter/generated_plugin_registrant.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -25,6 +26,8 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  // Cofre de chaves do banco (ADR 0010): o mesmo canal do Android/iOS/macOS.
+  RegisterDatabaseKeyStoreChannel(flutter_controller_->engine()->messenger());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {

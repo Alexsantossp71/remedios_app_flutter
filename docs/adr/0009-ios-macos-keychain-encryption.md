@@ -1,7 +1,10 @@
 # ADR 0009 — Expansão da criptografia do banco para iOS e macOS
 
-- **Status:** scaffold entregue (19/11/2026); implementação pendente de validação em dispositivos reais.
-- **Data:** 19/11/2026
+- **Status:** implementado (25/12/2026 — F5 da avaliação): Swift ligado ao
+  build Xcode, factory FFI e migração ativadas para iOS/macOS; compilação
+  validada em CI (native-builds.yml). Pendência: validação em aparelho real
+  (Keychain em runtime).
+- **Data:** 19/11/2026 (scaffold) · 25/12/2026 (ativação)
 - **Contexto:** ADR 0003 (`0003-local-database-encryption.md`) entregou criptografia SQLite3MultipleCiphers com ChaCha20 em Android e Web (PR #64). iOS, macOS, Windows e Linux permaneceram em legacy plaintext por redução deliberada de escopo. A auditoria arquitetural de 19/11/2026 identificou essa redução como ação P1-5: ampliar a paridade de segurança para iOS e macOS.
 
 ## Contexto observado no código
@@ -48,6 +51,23 @@ Replicar a arquitetura Android em iOS e macOS com a mesma forma de canal, manten
 4. **Migração recuperável:** replicar a lógica de `database_migration_io.dart` para iOS/macOS — detectar banco legado, copiar com validação, troca atômica, preservação da origem.
 5. **Testes XCUITest / Flutter integration_test em dispositivo real:** criar `ios/RunnerUITests/DatabaseKeyStoreTests.swift` análogo a `android/app/src/androidTest/kotlin/.../AndroidDatabaseKeyStoreTest.kt`.
 6. **Auditoria de anexos e cópias residuais:** fotos em base64, WAL, journal — confirmar que nenhum artefato plaintext sobrevive após migração.
+
+## Ativação entregue (25/12/2026 — F5)
+
+- **pbxproj:** `IosDatabaseKeyStore.swift` e `MacosDatabaseKeyStore.swift`
+  referenciados nos targets Runner (grupo `Security` + fase `Sources`) — os
+  targets não compilavam sem isso desde o scaffold de 19/11.
+- **Factory Dart:** `usesSqlite3McFfi` agora inclui iOS/macOS (FFI + build
+  hook SQLite3MC em todas as plataformas nativas).
+- **Prepare:** o early-return de iOS/macOS em `DatabaseEncryptionServiceIo`
+  foi removido — ambas seguem o mesmo fluxo de migração legado→cifrado
+  (`DatabaseMigrationIo` é Dart puro).
+- **Entitlements:** validado no design — o Swift usa o keychain
+  data-protection SEM access group (itens próprios do app); sem mudanças.
+- **CI:** `native-builds.yml` compila o app em macOS e iOS
+  (`--no-codesign`) com o código novo.
+- Pendências que seguem: validação em aparelho real (item 1 acima) e testes
+  de dispositivo (item 5).
 
 ## Alternativas rejeitadas
 

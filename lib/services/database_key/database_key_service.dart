@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart'
 
 import 'database_key_store.dart';
 import 'in_memory_database_key_store.dart';
+import 'linux_database_key_store.dart';
 import 'native_database_key_store.dart';
 import 'web_database_key_store.dart';
 
@@ -21,6 +22,12 @@ import 'web_database_key_store.dart';
 ///   the same `AndroidDatabaseKeyStore` channel contract (renamed conceptually
 ///   to `NativeDatabaseKeyStore`) so the same MethodChannel works on every
 ///   native platform. See ADR 0009 for the full design and validation status.
+/// - Windows: the DEK is protected by DPAPI (current-user scope) and kept in
+///   `%APPDATA%/meus-remedios/dek.bin` — `windows/runner/database_key_store.cpp`
+///   answers the same channel (ADR 0010).
+/// - Linux: [LinuxDatabaseKeyStore] talks to the secret service (libsecret,
+///   GNOME Keyring/KWallet) via dart:ffi; headless setups without a keyring
+///   fall back to a `0600` file under `~/.config` (ADR 0010).
 /// - Web: first use (vault setup) and backup recovery ask for credentials
 ///   explicitly ([WebDatabaseKeyStore]); returning sessions on the same
 ///   device auto-unlock from the device key mirror without any prompt.
@@ -29,19 +36,24 @@ class DatabaseKeyService {
   DatabaseKeyService._({
     DatabaseKeyStore? injectedStore,
     WebDatabaseKeyStore? injectedWebStore,
+    LinuxDatabaseKeyStore? injectedLinuxStore,
   }) : _injectedStore = injectedStore {
     if (kIsWeb) {
       _webStore = injectedWebStore ?? WebDatabaseKeyStore();
     } else if (defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.iOS ||
-        defaultTargetPlatform == TargetPlatform.macOS) {
-      // Android, iOS and macOS share the `remedios_app/database_key_store`
-      // channel contract. The native host (Kotlin on Android, Swift on iOS
-      // and macOS) implements readKey / createKeyIfAbsent / deleteKey.
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.windows) {
+      // Android, iOS, macOS and Windows share the `remedios_app/
+      // database_key_store` channel contract. The native host (Kotlin on
+      // Android, Swift on iOS/macOS, C++ on Windows) implements
+      // readKey / createKeyIfAbsent / deleteKey.
       _nativeStore = injectedStore ?? NativeDatabaseKeyStore();
+    } else if (defaultTargetPlatform == TargetPlatform.linux) {
+      // Linux tem cofre próprio via dart:ffi (libsecret) — sem method channel.
+      _nativeStore =
+          injectedStore ?? (injectedLinuxStore ?? LinuxDatabaseKeyStore());
     } else {
-      // Windows and Linux are still out of scope (no OS keychain abstraction
-      // implemented yet); tests and tooling may inject an in-memory store.
       _nativeStore = injectedStore;
     }
   }
@@ -85,8 +97,7 @@ class DatabaseKeyService {
     if (store == null) {
       throw UnsupportedError(
         'No database key store available for this platform in this delivery '
-        '(scope: Android, iOS, macOS and Web). Windows and Linux remain on '
-        'legacy plaintext until a key-store abstraction is implemented.',
+        '(scope: Android, iOS, macOS, Windows, Linux and Web).',
       );
     }
     final existing = await store.readKey();

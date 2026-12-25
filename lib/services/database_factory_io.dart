@@ -1,12 +1,11 @@
 // Mobile/Desktop database factory.
 //
-// Android (in scope for the encryption delivery) and Windows/Linux use
-// `sqflite_common_ffi`, whose SQLite library is compiled by the build hook as
-// SQLite3MultipleCiphers (ChaCha20) — see the `hooks.user_defines.sqlite3`
-// section of pubspec.yaml. iOS/macOS are out of scope for this delivery and
-// keep the standard sqflite plugin (plaintext, unchanged behavior).
-
-import 'dart:io';
+// Every native platform (Android, iOS, macOS, Windows and Linux) uses
+// `sqflite_common_ffi`, whose SQLite library is compiled by the build hook
+// as SQLite3MultipleCiphers (ChaCha20) — see the `hooks.user_defines.sqlite3`
+// section of pubspec.yaml. iOS/macOS joined the encrypted delivery with the
+// ADR 0009 activation (F5, avaliação de 25/12/2026): the Keychain-backed DEK
+// and the Dart-only migration flow work on both.
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -19,9 +18,9 @@ final databaseFactoryWeb = databaseFactory;
 final databaseFactoryWebDemo = databaseFactory;
 
 /// True when the current native platform must use the FFI factory backed by
-/// the SQLite3MultipleCiphers build. iOS/macOS are out of scope for this
-/// delivery and keep the standard sqflite plugin factory.
-bool get usesSqlite3McFfi => !Platform.isIOS && !Platform.isMacOS;
+/// the SQLite3MultipleCiphers build — all native platforms since the iOS/
+/// macOS activation (F5/ADR 0009).
+bool get usesSqlite3McFfi => true;
 
 /// Initialize database factory per platform.
 void initializeDatabaseFactory() {
@@ -33,11 +32,8 @@ void initializeDatabaseFactory() {
 
 /// Initialize the FFI database factory unconditionally for tests.
 ///
-/// [initializeDatabaseFactory] skips iOS/macOS (out of scope for the
-/// encryption delivery), which leaves `databaseFactory` unset on macOS and
-/// breaks the in-memory database used by tests. Test setup needs a working
-/// factory on every desktop platform CI runs on (P3-1 multi-OS matrix), so
-/// this forces `sqflite_common_ffi` regardless of the production gate.
+/// Production and tests use the same FFI factory on every native platform
+/// (P3-1 multi-OS matrix included).
 /// Production code must not call this — use [initializeDatabaseFactory].
 void initializeDatabaseFactoryForTesting() {
   sqfliteFfiInit();
