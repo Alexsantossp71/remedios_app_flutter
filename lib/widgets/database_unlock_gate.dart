@@ -263,7 +263,13 @@ class _DatabaseUnlockGateState extends State<DatabaseUnlockGate> {
           TextFormField(
             controller: _passwordController,
             obscureText: true,
-            autofillHints: const [AutofillHints.password],
+            // Sem autofillHints de propósito (avaliação de 25/12/2026):
+            // em Flutter web, `AutofillHints.password` faz o engine criar um
+            // <form> escondido (input de senha + botão de envio) que fica
+            // dormente no DOM depois do gate — nós fantasmas na árvore de
+            // semântica em TODAS as telas, e o input retém o PIN digitado.
+            // PIN de 6 dígitos de cofre local não é senha de site: não deve
+            // ser oferecido a gerenciadores de senha.
             keyboardType: _isSetup ? TextInputType.number : null,
             inputFormatters: _isSetup
                 ? [
