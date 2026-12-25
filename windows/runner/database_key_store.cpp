@@ -252,7 +252,9 @@ void RegisterDatabaseKeyStoreChannel(flutter::BinaryMessenger* messenger) {
             return;
           }
           if (hex.empty()) {
-            result->NullResult();
+            // Sem chave (instalação nova): resposta de sucesso SEM valor —
+            // null no lado Dart.
+            result->Success();
             return;
           }
           result->Success(flutter::EncodableValue(hex));

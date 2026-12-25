@@ -129,7 +129,7 @@
 			children = (
 				74858FB11ED2DC5600515810 /* IosDatabaseKeyStore.swift */,
 			);
-			name = Security;
+			path = Security;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */

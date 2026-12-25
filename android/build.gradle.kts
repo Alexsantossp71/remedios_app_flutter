@@ -19,6 +19,31 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// Piso de compileSdk dos subprojetos de plugins: alguns (ex. file_picker)
+// compilam contra android-34 enquanto suas dependências (ex.
+// flutter_plugin_android_lifecycle) exigem 36 — o AGP 9 transforma isso em
+// erro de checkAarMetadata. Sobe o piso por reflexão: o root não aplica o
+// plugin Android e não tem os tipos AGP no classpath do Kotlin DSL.
+// (Descoberto ao ligar o build de APK no CI — native-builds.yml, 25/12/2026.)
+subprojects {
+    afterEvaluate {
+        val android = extensions.findByName("android") ?: return@afterEvaluate
+        try {
+            val current = android.javaClass
+                .getMethod("getCompileSdkVersion")
+                .invoke(android) as? String
+            val currentSdk = current?.filter { it.isDigit() }?.toIntOrNull() ?: 0
+            if (currentSdk < 36) {
+                android.javaClass
+                    .getMethod("compileSdkVersion", Integer.TYPE)
+                    .invoke(android, 36)
+            }
+        } catch (_: Exception) {
+            // módulo sem compileSdk sobrescritível — deixa como está.
+        }
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }

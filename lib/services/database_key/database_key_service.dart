@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart'
 
 import 'database_key_store.dart';
 import 'in_memory_database_key_store.dart';
-import 'linux_database_key_store.dart';
+import 'linux_database_key_store_stub.dart'
+    if (dart.library.io) 'linux_database_key_store.dart';
 import 'native_database_key_store.dart';
 import 'web_database_key_store.dart';
 
