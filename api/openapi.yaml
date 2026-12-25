@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
-  title: Remédio na Hora — Serverless API
+  title: Meus Remédios — Serverless API
   version: 1.0.0
   summary: Contrato HTTP das funções serverless implantadas no Vercel.
   description: |
     Este contrato descreve os endpoints serverless (`api/`) usados
-    pelo aplicativo Flutter Remédio na Hora:
+    pelo aplicativo Flutter Meus Remédios:
 
       - `GET  /api/ping`         — sonda de runtime (CI/CD).
       - `POST /api/read-card`    — OCR de carteirinha de plano de saúde.
@@ -24,7 +24,7 @@ info:
     `api/places.ts`. Este arquivo é derivado; em caso de divergência, o
     código prevalece.
   contact:
-    name: Remédio na Hora
+    name: Meus Remédios
     url: https://github.com/Alexsantossp71/remedios_app_flutter
   license:
     name: MIT
@@ -307,7 +307,7 @@ paths:
         Proxy server-side para o OpenStreetMap Nominatim. O proxy existe
         porque o Nominatim exige User-Agent identificável e bloqueia CORS
         de browser; a função roda no servidor com `User-Agent:
-        RemedioNaHora/1.0` e `Accept-Language: pt-BR`. Resultados são
+        MeusRemedios/1.0` e `Accept-Language: pt-BR`. Resultados são
         mapeados para um subconjunto simplificado. Atribuição
         `© OpenStreetMap contributors` é devolvida em cada resposta.
       parameters:

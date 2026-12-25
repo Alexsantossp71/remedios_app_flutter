@@ -1,4 +1,4 @@
-# Termos de Uso — Remédio na Hora
+# Termos de Uso — Meus Remédios
 
 **Versão:** v1.0
 **Última atualização:** Dezembro de 2026
@@ -27,7 +27,7 @@
 
 ## 1. Sobre o aplicativo e aceitação
 
-O Remédio na Hora é um aplicativo de gestão pessoal de medicamentos e
+O Meus Remédios é um aplicativo de gestão pessoal de medicamentos e
 informações de saúde, desenvolvido e operado de forma independente por
 **Alexsantossp71** (o "Responsável"). Estas regras regulam o uso do
 aplicativo, disponibilizado para web e demais plataformas em que venha a ser
@@ -39,7 +39,7 @@ Uso. Se não concordar com qualquer cláusula, não utilize o aplicativo.
 
 ## 2. Aviso de saúde — leia com atenção
 
-O Remédio na Hora é uma ferramenta de organização pessoal. Ele **NÃO** é um
+O Meus Remédios é uma ferramenta de organização pessoal. Ele **NÃO** é um
 dispositivo médico, não tem registro na Anvisa, não faz diagnóstico, não
 prescreve, não ajusta doses e não substitui a avaliação de médico,
 farmacêutico ou qualquer profissional de saúde.

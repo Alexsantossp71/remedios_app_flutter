@@ -1,4 +1,4 @@
-# Checklist de publicação — Remédio na Hora
+# Checklist de publicação — Meus Remédios
 
 Plano para levar o app do "software maduro" ao "produto vendável" (item 3 do
 plano de venda). Marque cada item ao concluir. A referência do que JÁ está
@@ -91,7 +91,7 @@ ordem sugerida:
 
 Alternativas/adições:
 - [x] Web app "instalável" (PWA): `web/manifest.json` atualizado — nome
-      "Remédio na Hora", theme_color `#15857A`, background `#F5F8FC` e
+      "Meus Remédios", theme_color `#15857A`, background `#F5F8FC` e
       descrição da proposta (deploy a partir do commit da rota `#/termos`).
 - [ ] iOS: exige Mac + conta Apple Developer (US$ 99/ano) — decidir depois
       da tração Android/web.

@@ -53,7 +53,7 @@ class BackupEnvelope {
   factory BackupEnvelope.fromJson(Map<String, dynamic> raw) {
     if (raw['app'] != appMarker) {
       throw const BackupFormatException(
-        'Este arquivo não é um backup do Remédio na Hora.',
+        'Este arquivo não é um backup do Meus Remédios.',
       );
     }
 

@@ -1,4 +1,4 @@
-# Privacidade e segurança — Remédio na Hora
+# Privacidade e segurança — Meus Remédios
 
 Este documento descreve o comportamento observado no código e as medidas
 mínimas recomendadas para uso e manutenção. Não é parecer jurídico nem

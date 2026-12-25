@@ -1,4 +1,4 @@
-# Contribuindo com o Remédio na Hora
+# Contribuindo com o Meus Remédios
 
 Obrigado pelo interesse em contribuir! Este documento explica como configurar
 o ambiente, rodar os testes, e abrir pull requests que passam pelo CI sem

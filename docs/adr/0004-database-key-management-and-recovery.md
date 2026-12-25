@@ -2,7 +2,7 @@
 
 - **Status:** proposta para prova de conceito; não aprovada para produção
 - **Data:** 2026-11-17
-- **Contexto:** Remédio na Hora, SQLite3MultipleCiphers, armazenamento nativo e Web/OPFS
+- **Contexto:** Meus Remédios, SQLite3MultipleCiphers, armazenamento nativo e Web/OPFS
 
 ## Decisão proposta
 

@@ -34,7 +34,7 @@ export const config = { runtime: 'nodejs' };
 const DAILY_LIMIT_PER_IP = 200;
 const MIN_QUERY_LENGTH = 3;
 const USER_AGENT =
-  'RemedioNaHora/1.0 (https://remedios-app-flutter.vercel.app; contato via GitHub)';
+  'MeusRemedios/1.0 (https://remedios-app-flutter.vercel.app; contato via GitHub)';
 
 const rateLimiter = createRateLimiter(DAILY_LIMIT_PER_IP);
 

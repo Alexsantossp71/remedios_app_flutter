@@ -81,7 +81,7 @@ class PrivacyNoticeCard extends StatelessWidget {
           ),
           row(
             'Controlador e contato',
-            'Remédio na Hora. Quer pedir, corrigir ou apagar seus dados? '
+            'Meus Remédios. Quer pedir, corrigir ou apagar seus dados? '
                 'Fale com o responsável pelo app pelos canais publicados '
                 'no repositório do projeto.',
           ),

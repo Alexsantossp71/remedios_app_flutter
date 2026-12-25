@@ -1,4 +1,4 @@
-# Guia de Deploy - Remédio na Hora
+# Guia de Deploy - Meus Remédios
 
 ## ✅ Configuração Concluída
 

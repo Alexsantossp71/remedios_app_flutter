@@ -22,7 +22,7 @@ Future<void> shareEmergencyCardImage({
     ShareParams(
       files: [XFile.fromData(pngBytes, mimeType: 'image/png', name: fileName)],
       title: 'Cartão de emergência',
-      subject: 'Cartão de emergência — Remédio na Hora',
+      subject: 'Cartão de emergência — Meus Remédios',
       // Âncora do popover no iPad/macOS; ignorado nas demais plataformas.
       sharePositionOrigin: sharePositionOrigin,
     ),

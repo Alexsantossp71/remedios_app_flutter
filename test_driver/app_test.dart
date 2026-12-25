@@ -15,7 +15,7 @@ void main() {
 
     test('App loads with title', () async {
       // Wait for app to load
-      await driver.waitFor(find.text('Remédio na Hora'));
+      await driver.waitFor(find.text('Meus Remédios'));
 
       // Verify main navigation exists
       await driver.waitFor(find.text('Médicos'));

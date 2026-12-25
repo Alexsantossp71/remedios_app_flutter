@@ -1,4 +1,4 @@
-# Política de Segurança — Remédio na Hora
+# Política de Segurança — Meus Remédios
 
 ## Versões suportadas
 

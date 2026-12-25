@@ -23,7 +23,7 @@ void main() {
     testWidgets('App loads with title and main navigation', (tester) async {
       await _pumpApp(tester);
 
-      await _waitForText(tester, 'Remédio na Hora');
+      await _waitForText(tester, 'Meus Remédios');
       expect(find.byType(NavigationBar), findsOneWidget);
     });
 

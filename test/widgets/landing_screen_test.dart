@@ -23,7 +23,7 @@ void main() {
   ) async {
     await pumpLanding(tester);
 
-    expect(find.text('Remédio na Hora'), findsWidgets);
+    expect(find.text('Meus Remédios'), findsWidgets);
     expect(find.text('Seus remédios, na hora certa.'), findsOneWidget);
     // Recursos principais (6 cards).
     expect(find.text('Receita lida por IA'), findsOneWidget);

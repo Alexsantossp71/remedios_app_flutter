@@ -658,7 +658,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: 18),
                   Center(
                     child: Text(
-                      'Remédio na Hora v3.0',
+                      'Meus Remédios v3.0',
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         color: Theme.of(context).colorScheme.outline,
                         fontWeight: FontWeight.w700,

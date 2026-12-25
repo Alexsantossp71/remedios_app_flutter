@@ -1,6 +1,6 @@
 {
-    "name": "Remédio na Hora",
-    "short_name": "Remédio na Hora",
+    "name": "Meus Remédios",
+    "short_name": "Meus Remédios",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F5F8FC",

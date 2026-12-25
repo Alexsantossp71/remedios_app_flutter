@@ -26,9 +26,9 @@ test.describe('App Setup and Navigation', () => {
   });
 
   test('app loads successfully with the bottom navigation', async ({ page }) => {
-    // document.title is set by the RemediosApp MaterialApp ("Remédio na Hora")
+    // document.title is set by the RemediosApp MaterialApp ("Meus Remédios")
     // once the main shell renders — proves the gate completed and bootstrap ran.
-    await expect.poll(() => page.title(), { timeout: 15000 }).toBe('Remédio na Hora');
+    await expect.poll(() => page.title(), { timeout: 15000 }).toBe('Meus Remédios');
 
     // First interaction on this device: the vault setup MUST ask the PIN.
     expect(firstRunFlow).toBe('setup');
@@ -68,7 +68,7 @@ test.describe('App Setup and Navigation', () => {
     expect(reloadFlow).toBe('none');
 
     // Main shell is back: title set and the default Hoje tab is selected.
-    await expect.poll(() => page.title(), { timeout: 15000 }).toBe('Remédio na Hora');
+    await expect.poll(() => page.title(), { timeout: 15000 }).toBe('Meus Remédios');
     await expect(
       page.getByRole('tab', { name: 'Hoje' }),
     ).toHaveAttribute('aria-selected', 'true');
@@ -133,7 +133,7 @@ test.describe('First-run profile invitation (after vault creation)', () => {
       await page.getByRole('button', { name: 'Pular por agora' }).click();
       await expect
         .poll(() => page.title(), { timeout: 30000 })
-        .toBe('Remédio na Hora');
+        .toBe('Meus Remédios');
       await expect(page.getByRole('tab', { name: 'Hoje' })).toHaveAttribute(
         'aria-selected',
         'true',
@@ -171,7 +171,7 @@ test.describe('First-run profile invitation (after vault creation)', () => {
       // Bootstrap runs after the invitation: title + main shell.
       await expect
         .poll(() => page.title(), { timeout: 30000 })
-        .toBe('Remédio na Hora');
+        .toBe('Meus Remédios');
 
       // The saved name is in the Perfil tab form.
       await page.getByRole('tab', { name: 'Perfil' }).click();
@@ -215,7 +215,7 @@ test.describe('First-run profile invitation (after vault creation)', () => {
     await page.getByRole('button', { name: 'Salvar e começar' }).click();
     await expect
       .poll(() => page.title(), { timeout: 30000 })
-      .toBe('Remédio na Hora');
+      .toBe('Meus Remédios');
 
     // Reload: the vault auto-unlocks and the profile comes back from the
     // database — the allergy chip (InputChip exposes role=checkbox with the

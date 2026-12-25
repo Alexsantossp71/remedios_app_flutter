@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is a Flutter application called "Remédio na Hora" (Medicine on Time) — a personal health organizer that allows users to:
+This is a Flutter application called "Meus Remédios" (Medicine on Time) — a personal health organizer that allows users to:
 
 - Add medicine reminders with specific times, frequency and weekdays
 - Mark medicines as taken/skipped and track adherence

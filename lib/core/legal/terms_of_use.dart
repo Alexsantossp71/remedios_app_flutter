@@ -1,4 +1,4 @@
-/// Termos de Uso do Remédio na Hora — fonte única do texto exibido na
+/// Termos de Uso do Meus Remédios — fonte única do texto exibido na
 /// tela [TermsScreen] e replicado (com os dados de identificação do
 /// responsável completos) em `docs/legal/termos-de-uso.md`.
 ///
@@ -31,7 +31,7 @@ class LegalSection {
 
 const List<LegalSection> kTermsOfUse = [
   LegalSection('1. Sobre o aplicativo e aceitação', [
-    'O Remédio na Hora é um aplicativo de gestão pessoal de medicamentos e '
+    'O Meus Remédios é um aplicativo de gestão pessoal de medicamentos e '
         'informações de saúde, desenvolvido e operado de forma independente '
         'por $kResponsibleName (o "Responsável"). Estas regras regulam o uso '
         'do aplicativo, disponibilizado para web e demais plataformas em que '
@@ -42,7 +42,7 @@ const List<LegalSection> kTermsOfUse = [
         'aplicativo.',
   ]),
   LegalSection('2. Aviso de saúde — leia com atenção', [
-    'O Remédio na Hora é uma ferramenta de organização pessoal. Ele NÃO é um '
+    'O Meus Remédios é uma ferramenta de organização pessoal. Ele NÃO é um '
         'dispositivo médico, não tem registro na Anvisa, não faz diagnóstico, '
         'não prescreve, não ajusta doses e não substitui a avaliação de '
         'médico, farmacêutico ou qualquer profissional de saúde.',

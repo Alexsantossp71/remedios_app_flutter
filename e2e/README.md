@@ -1,6 +1,6 @@
-# E2E Testing with Playwright - Remedios App
+# E2E Testing with Playwright - Meus Remédios
 
-Testes end-to-end automatizados completos para o Remedios App Flutter Web usando Playwright.
+Testes end-to-end automatizados completos para o Meus Remédios (Flutter Web) usando Playwright.
 
 ## 📋 Requisitos
 

@@ -1,4 +1,4 @@
-# Remédio na Hora
+# Meus Remédios
 
 A medicine reminder app that tracks a user's whole medical life: medicines, doctors, consultations, and the actual doses taken over time.
 

@@ -86,7 +86,7 @@ export async function waitForAppReady(
   //    entirely. Idempotent — reports which flow ran ('none' when skipped).
   const vaultFlow = await ensureDatabaseUnlocked(page);
 
-  // 5. Wait for the main shell: AppBar title "Remédio na Hora" is set by
+  // 5. Wait for the main shell: AppBar title "Meus Remédios" is set by
   //    Flutter on the first rendered frame of MainShell.
   await page.waitForFunction(
     () => !!document.title && document.title.length > 0,
@@ -216,7 +216,7 @@ export async function ensureDatabaseUnlocked(
   await page
     .waitForFunction(
       () =>
-        document.title === 'Remédio na Hora' ||
+        document.title === 'Meus Remédios' ||
         (document
           .querySelector('flt-semantics-host')
           ?.textContent?.includes('Proteger seu banco de dados') ===
@@ -275,7 +275,7 @@ export async function ensureDatabaseUnlocked(
     // bogus 'setup'.
     if (invitationDismissed) {
       await page.waitForFunction(
-        () => document.title === 'Remédio na Hora',
+        () => document.title === 'Meus Remédios',
         undefined,
         { timeout: 90000 },
       );

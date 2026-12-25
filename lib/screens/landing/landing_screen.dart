@@ -97,7 +97,7 @@ class _TopBar extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Remédio na Hora',
+              'Meus Remédios',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
@@ -628,7 +628,7 @@ class _Faq extends StatelessWidget {
     ),
     (
       'Preciso criar conta?',
-      'Não. O Remédio na Hora não tem cadastro em servidor: você cria um '
+      'Não. O Meus Remédios não tem cadastro em servidor: você cria um '
           'cofre com PIN e começa a usar.',
     ),
     (
@@ -747,7 +747,7 @@ class _MedicalDisclaimer extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Aviso de saúde: o Remédio na Hora é uma ferramenta de '
+                'Aviso de saúde: o Meus Remédios é uma ferramenta de '
                 'organização pessoal e não substitui orientação médica, '
                 'diagnóstico ou tratamento. Não altere nenhum medicamento com '
                 'base apenas no app. Em emergências, ligue 192 (SAMU).',
@@ -843,7 +843,7 @@ class _Footer extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '© 2026 Remédio na Hora · Dados locais e criptografados',
+            '© 2026 Meus Remédios · Dados locais e criptografados',
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.outline,
             ),

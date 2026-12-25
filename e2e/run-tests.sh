@@ -1,7 +1,7 @@
 #!/bin/bash
 # Script to run E2E tests with Playwright
 
-echo "🧪 Remedios App - E2E Tests with Playwright"
+echo "🧪 Meus Remédios - E2E Tests with Playwright"
 echo ""
 
 # Check if Flutter is running

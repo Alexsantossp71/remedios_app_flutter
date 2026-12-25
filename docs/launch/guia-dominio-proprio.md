@@ -1,7 +1,7 @@
-# Guia — domínio próprio para o Remédio na Hora
+# Guia — domínio próprio para o Meus Remédios
 
 Hoje o app vive em `https://remedios-app-flutter.vercel.app`. Um domínio
-próprio (`remedionahora.com.br`, por exemplo) é o que faz o produto parecer
+próprio (`meusremedios.com.br`, por exemplo) é o que faz o produto parecer
 "de verdade" para quem compra: link memorável para divulgar, e2e em cartões
 digitais, e a URL nos Termos de Uso deixa de ser de provedor gratuito.
 
@@ -19,8 +19,8 @@ escrever código além de 3 constantes no final.
 | Namecheap / GoDaddy | `*.com` | ~US$ 12–15/ano | Suporte em português (GoDaddy) |
 
 **Dicas de nome:**
-- Verifique disponibilidade de `remedionahora.com.br` e `remedionahora.com`
-  (o nome do produto é "Remédio na Hora" — sem acento no domínio).
+- Verifique disponibilidade de `meusremedios.com.br` e `meusremedios.com`
+  (o nome do produto é "Meus Remédios" — sem acento no domínio).
 - Registrar os dois (.com.br e .com) e redirecionar um para o outro evita
   que alguém "campe" o par — mas só o principal precisa ficar no Vercel.
 - O `.com.br` exige CPF ou CNPJ do titular no registro.br.
@@ -28,18 +28,18 @@ escrever código além de 3 constantes no final.
 ## 2. Apontar o domínio para a Vercel
 
 1. Vercel → projeto `remedios-app-flutter` → **Settings → Domains → Add**.
-2. Digite o domínio (ex.: `remedionahora.com.br`) e, se quiser, também
-   `www.remedionahora.com.br`.
+2. Digite o domínio (ex.: `meusremedios.com.br`) e, se quiser, também
+   `www.meusremedios.com.br`.
 3. A Vercel mostra os registros DNS a criar. Na registradora, crie:
-   - **APEX** (`remedionahora.com.br`): registro `A` para `76.76.21.21`.
+   - **APEX** (`meusremedios.com.br`): registro `A` para `76.76.21.21`.
    - **www**: registro `CNAME` para `cname.vercel-dns.com`.
 4. (registro.br) DNS: "Registros" → adicionar os dois itens acima. A
    propagação costuma levar de minutos a ~2 h.
 5. A Vercel valida sozinha e emite o certificado HTTPS automaticamente
    (Let's Encrypt). Sem passo manual de SSL.
 
-**Confirmação:** `https://remedionahora.com.br/#/landing` abre a landing e
-`https://remedionahora.com.br` abre o app normal.
+**Confirmação:** `https://meusremedios.com.br/#/landing` abre a landing e
+`https://meusremedios.com.br` abre o app normal.
 
 ## 3. O passo que quebra a IA se esquecido — allowlist do Worker
 
@@ -56,7 +56,7 @@ Hoje a lista tem as origens publicadas: `alexsantossp71-lgtm.github.io` e
 
 - [ ] Cloudflare Dashboard → Workers → `remedios-ai-proxy` → Settings →
       Variables → `ALLOWED_ORIGINS` → **adicionar o novo domínio**
-      (`https://remedionahora.com.br`) junto dos existentes (não substituir).
+      (`https://meusremedios.com.br`) junto dos existentes (não substituir).
 - [ ] Save & Deploy do Worker.
 - [ ] Testar em produção: abrir o app no novo domínio e disparar uma leitura
       de receita (se der 403 no console, a origem ainda não está na lista).
@@ -75,13 +75,13 @@ Com o domínio no ar, atualize e suba:
 4. `web/index.html`: URLs canônicas/OG (`og:url`, `og:image`) apontando para
    o novo domínio.
 5. Opcional: `web/manifest.json` está desatualizado (nome/theme) — atualizar
-   no mesmo commit (nome "Remédio na Hora", theme `#0F766E`).
+   no mesmo commit (nome "Meus Remédios", theme `#0F766E`).
 
 ## 5. Checklist final do domínio
 
-- [ ] `https://remedionahora.com.br` abre o BootLoader normal (cofre OK).
-- [ ] `https://remedionahora.com.br/#/landing` abre a landing.
-- [ ] `https://remedionahora.com.br/#/termos` abre os Termos de Uso (rota
+- [ ] `https://meusremedios.com.br` abre o BootLoader normal (cofre OK).
+- [ ] `https://meusremedios.com.br/#/landing` abre a landing.
+- [ ] `https://meusremedios.com.br/#/termos` abre os Termos de Uso (rota
       pública — é a URL a citar na Play Store).
 - [ ] `www.` redireciona para o apex.
 - [ ] HTTP → HTTPS redireciona (a Vercel faz por padrão).

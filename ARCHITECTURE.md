@@ -1,4 +1,4 @@
-# Arquitetura — Remédio na Hora
+# Arquitetura — Meus Remédios
 
 Documento público de referência arquitetural do aplicativo. Para instruções
 de setup e processo de PR, veja [`CONTRIBUTING.md`](CONTRIBUTING.md). Para
@@ -8,7 +8,7 @@ contexto e consequências, veja [`docs/adr/`](docs/adr/).
 
 ## Visão geral
 
-O Remédio na Hora é um aplicativo Flutter multiplataforma (Android, iOS,
+O Meus Remédios é um aplicativo Flutter multiplataforma (Android, iOS,
 macOS, Windows, Linux, Web) que funciona como organizador pessoal de
 medicação, consultas, exames e laudos. Offline-first: todos os dados
 clínicos vivem em SQLite local (Android Keystore / WebCrypto + recovery

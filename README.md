@@ -1,4 +1,4 @@
-# Remédio na Hora 💊
+# Meus Remédios 💊
 
 Aplicativo Flutter para organizar medicamentos, tratamentos, lembretes e informações de saúde.
 

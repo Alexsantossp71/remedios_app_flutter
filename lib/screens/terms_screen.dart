@@ -54,7 +54,7 @@ class TermsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Remédio na Hora · $kTermsVersion · Última atualização: '
+                    'Meus Remédios · $kTermsVersion · Última atualização: '
                     '$kTermsUpdated',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -63,7 +63,7 @@ class TermsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   Text(
-                    'Por favor, leia com atenção. Ao usar o Remédio na Hora '
+                    'Por favor, leia com atenção. Ao usar o Meus Remédios '
                     'você aceita estas regras. O texto abaixo é o documento '
                     'completo — o resumo em linguagem simples fica no aviso '
                     'de privacidade, dentro do app.',
@@ -79,7 +79,7 @@ class TermsScreen extends StatelessWidget {
                   ],
                   const SizedBox(height: 28),
                   Text(
-                    'Remédio na Hora · $kResponsibleName · $kResponsibleContact',
+                    'Meus Remédios · $kResponsibleName · $kResponsibleContact',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.outline,

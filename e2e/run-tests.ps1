@@ -1,7 +1,7 @@
 # Script to run E2E tests with Playwright on Windows
 # Usage: .\run-tests.ps1
 
-Write-Host "🧪 Remedios App - E2E Tests with Playwright" -ForegroundColor Cyan
+Write-Host "🧪 Meus Remédios - E2E Tests with Playwright" -ForegroundColor Cyan
 Write-Host ""
 
 # Check if Flutter is running

@@ -222,7 +222,7 @@ class _EmergencyCardState extends State<EmergencyCard> {
                     // Design audit: "Atualizado em" + date only (sem hora)
                     // — antes era "Gerado em dd/MM/yyyy HH:mm" que parecia
                     // timestamp interno de debug.
-                    'Remédio na Hora • Atualizado em ${_stampRodape(DateTime.now())}',
+                    'Meus Remédios • Atualizado em ${_stampRodape(DateTime.now())}',
                     style: textTheme.bodySmall?.copyWith(
                       color: mutedColor,
                       fontWeight: FontWeight.w600,

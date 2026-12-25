@@ -194,7 +194,7 @@ class _BootLoaderState extends State<BootLoader>
                   Center(child: _BootMark(isDark: isDark)),
                   const SizedBox(height: AppSpacing.huge),
                   Text(
-                    'Remédio na Hora',
+                    'Meus Remédios',
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: theme.colorScheme.onSurface,

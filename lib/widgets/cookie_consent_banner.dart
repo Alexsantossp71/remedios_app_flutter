@@ -170,7 +170,7 @@ class _CookieConsentBannerState extends State<CookieConsentBanner> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'O Remédio na Hora guarda seus registros apenas neste '
+                    'O Meus Remédios guarda seus registros apenas neste '
                     'aparelho, no armazenamento local do navegador — cookies '
                     'estritamente necessários. Não usamos cookies de '
                     'publicidade nem de rastreamento.',
