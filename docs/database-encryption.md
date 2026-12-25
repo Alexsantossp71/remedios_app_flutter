@@ -1,8 +1,11 @@
-# Criptografia do banco local em repouso — Android e Web
+# Criptografia do banco local em repouso — todas as plataformas
 
-Status: **implementada** (PR #64). Escopo desta entrega: **Android** e **Web**.
-iOS, macOS, Windows e Linux continuam fora do escopo: abrem o banco legado em
-texto claro, sem migração e sem alteração de dados.
+Status: **implementada** (PR #64 para Android/Web; F5 da avaliação de
+25/12/2026 para iOS/macOS/Windows/Linux — ADRs 0009/0010). Escopo atual:
+**Android, Web, iOS, macOS, Windows e Linux**. O banco legado é migrado com
+cópia validada e troca atômica em toda plataforma; dados nunca são gravados
+em texto claro. Pendência: validação de cofre em runtime (aparelho real)
+por plataforma — ver ADRs 0009/0010.
 
 ## Arquitetura
 

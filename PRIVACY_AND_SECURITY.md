@@ -21,7 +21,7 @@ revisar o conteúdo antes do envio e conferir os campos extraídos antes de salv
 ## Controles atuais e limites conhecidos
 
 - **Android e Web**: o banco local agora é criptografado em repouso com SQLite3MultipleCiphers (ChaCha20) — DEK de 256 bits protegida pelo Android Keystore (Android) ou por senha de recuperação com WebCrypto + envelope autenticado (Web). Detalhes, limites e arquivos auxiliares em [docs/database-encryption.md](docs/database-encryption.md).
-- iOS, macOS, Windows e Linux permanecem fora do escopo: o armazenamento local nessas plataformas não deve ser tratado como criptografado em repouso.
+- **iOS, macOS, Windows e Linux** (25/12/2026, ADRs 0009/0010): o mesmo cofre SQLite3MC com DEK protegida pelo cofre do SO — Keychain (iOS/macOS), DPAPI (Windows) e secret service/libsecret com fallback 0600 (Linux). Validação de cofre em runtime (aparelho real) pendente por plataforma: ver docs/database-encryption.md.
 - Novos backups exportados pelo app usam AES-256-GCM com chave derivada da senha por PBKDF2-HMAC-SHA256 (310.000 iterações), salt e nonce aleatórios e autenticação de integridade. A senha não é armazenada nem enviada a servidores; sem ela, o backup não pode ser recuperado.
 - Backups JSON antigos, sem criptografia, continuam aceitos para restauração por compatibilidade. Proteja esses arquivos como dados sensíveis e gere um novo backup criptografado.
 - A criptografia do arquivo de backup é independente da cifra do banco ativo; no Android e na Web o banco já é cifrado em repouso (ADR 0003 implementada), com o banco legado preservado em texto claro até a política de retenção removê-lo. O backup cifrado continua recomendado para portabilidade.
