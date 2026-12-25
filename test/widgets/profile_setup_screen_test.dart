@@ -32,13 +32,15 @@ void main() {
 
   Future<void> pumpScreen(
     WidgetTester tester, {
-    required void Function(UserProfile? profile, List<EmergencyContact> contacts)
+    required void Function(
+      UserProfile? profile,
+      List<EmergencyContact> contacts,
+    )
     onFinish,
   }) async {
-    // Viewport alto: o formulário do perfil + a seção de contatos de
-    // emergência passam de 2000px; sem isso o ListView lazy não constrói
-    // os campos de baixo (peso/altura, consentimento) e o tap cai fora da
-    // tela (800x600 padrão).
+    // Viewport alto: os campos de baixo (peso/altura, consentimento) ficam
+    // fora da primeira dobra — os testes de fluxo completo garantem
+    // posições de tap dentro da área visível.
     tester.view.physicalSize = const Size(800, 3200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -135,7 +137,10 @@ void main() {
 
     expect(results, isEmpty);
     expect(find.text('Peso deve estar entre 1 e 500 kg'), findsOneWidget);
-    expect(find.textContaining('Verifique os campos destacados'), findsOneWidget);
+    expect(
+      find.textContaining('Verifique os campos destacados'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('salvar entrega o perfil preenchido com consentimento', (
@@ -225,6 +230,50 @@ void main() {
     // O PhoneInputFormatter aplica a máscara brasileira.
     expect(contact.telefone, '(11) 91234-5678');
   });
+
+  testWidgets(
+    'botões abaixo da dobra existem na árvore de semântica em tela baixa (F3)',
+    (tester) async {
+      final results = <SetupResult>[];
+
+      // Tela baixa comum (600px): com ListView lazy, "Salvar e começar" e
+      // "Pular por agora" não eram montados — inacessíveis a tabulação e
+      // leitores de tela até rolar por toque (achado F3 da avaliação de
+      // 25/12/2026). Com SingleChildScrollView + Column, tudo é montado no
+      // primeiro frame.
+      tester.view.physicalSize = const Size(800, 600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final semantics = tester.ensureSemantics();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ProfileSetupScreen(
+            onFinish: (profile, contacts) =>
+                results.add(SetupResult(profile, contacts)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Existentes SEM rolar: os nós de semântica existem desde o 1º frame —
+      // o foco por tabulação alcança e o navegador rola até o nó.
+      expect(find.text('Pular por agora'), findsOneWidget);
+      expect(buttonWithLabel('Salvar e começar'), findsOneWidget);
+      // O nó existe de fato na árvore de semântica (não só o widget).
+      expect(tester.getSemantics(find.text('Pular por agora')), isNotNull);
+      semantics.dispose();
+
+      // Alcançável e funcional: rola até o botão e pula sem interação extra.
+      await tester.ensureVisible(find.text('Pular por agora'));
+      await tester.tap(find.text('Pular por agora'));
+      await tester.pumpAndSettle();
+      expect(results, hasLength(1));
+      expect(results.single.profile, isNull);
+      expect(results.single.contacts, isEmpty);
+    },
+  );
 
   testWidgets('contato pode ser removido antes de salvar', (tester) async {
     final results = <SetupResult>[];

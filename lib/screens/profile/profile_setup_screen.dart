@@ -39,7 +39,7 @@ class ProfileSetupScreen extends StatefulWidget {
   /// salva (null quando pula) e os contatos de emergência cadastrados
   /// (vazios quando nenhum). Chamado no máximo uma vez.
   final void Function(UserProfile? profile, List<EmergencyContact> contacts)
-      onFinish;
+  onFinish;
 
   @override
   State<ProfileSetupScreen> createState() => _ProfileSetupScreenState();
@@ -217,134 +217,147 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             constraints: const BoxConstraints(maxWidth: 720),
             child: Form(
               key: _formKey,
+              // SingleChildScrollView + Column (não ListView): a coluna é
+              // montada INTEIRA no primeiro frame — os botões "Salvar e
+              // começar" e "Pular por agora", abaixo da primeira dobra,
+              // existem como nós de semântica/foco desde o início,
+              // navegáveis por tabulação e leitores de tela sem precisar
+              // rolar por toque (avaliação de 25/12/2026). O custo de
+              // perder a virtualização é nulo: é um formulário único.
               child: Scrollbar(
-                child: ListView(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
-                  children: [
-                    Center(child: _SetupMark()),
-                    const SizedBox(height: 20),
-                    Text(
-                      'Quem vai usar o app?',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(child: _SetupMark()),
+                      const SizedBox(height: 20),
+                      Text(
+                        'Quem vai usar o app?',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Preencha seu perfil para o app montar seu cartão de '
-                      'emergência e personalizar o diário — e cadastre os '
-                      'contatos que devem ser avisados em uma emergência. '
-                      'Tudo fica salvo somente neste aparelho; você também '
-                      'pode pular agora e completar depois na aba Perfil.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.4,
+                      const SizedBox(height: 8),
+                      Text(
+                        'Preencha seu perfil para o app montar seu cartão de '
+                        'emergência e personalizar o diário — e cadastre os '
+                        'contatos que devem ser avisados em uma emergência. '
+                        'Tudo fica salvo somente neste aparelho; você também '
+                        'pode pular agora e completar depois na aba Perfil.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          height: 1.4,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 24),
-                    ProfileFormCard(
-                      nomeFieldKey: _nomeFieldKey,
-                      nomeController: _nomeController,
-                      cpfFieldKey: _cpfFieldKey,
-                      cpfController: _cpfController,
-                      telefoneFieldKey: _telefoneFieldKey,
-                      telefoneController: _telefoneController,
-                      pesoFieldKey: _pesoFieldKey,
-                      pesoController: _pesoController,
-                      alturaFieldKey: _alturaFieldKey,
-                      alturaController: _alturaController,
-                      observacoesController: _observacoesController,
-                      dataNascimento: _dataNascimento,
-                      tipoSanguineo: _tipoSanguineo,
-                      alergias: _alergias,
-                      condicoesCronicas: _condicoesCronicas,
-                      consentGranted: _consentGranted,
-                      consentAt: null,
-                      saveLabel: 'Salvar e começar',
-                      onTipoSanguineoChanged: (value) {
-                        setState(() => _tipoSanguineo = value);
-                      },
-                      onAlergiasChanged: (values) {
-                        setState(() => _alergias = values);
-                      },
-                      onCondicoesCronicasChanged: (values) {
-                        setState(() => _condicoesCronicas = values);
-                      },
-                      onConsentChanged: (value) {
-                        setState(() => _consentGranted = value ?? false);
-                      },
-                      onSelectBirthDate: _selectBirthDate,
-                      onSave: _saveAndStart,
-                      onInvalidField: (fieldKey) =>
-                          _firstInvalidFieldKey ??= fieldKey,
-                      validateCpf: (value) {
-                        final error = cpfError(value);
-                        if (error != null) _firstInvalidFieldKey ??= _cpfFieldKey;
-                        return error;
-                      },
-                      validateTelefone: (value) {
-                        final error = telefoneError(value);
-                        if (error != null) {
-                          _firstInvalidFieldKey ??= _telefoneFieldKey;
-                        }
-                        return error;
-                      },
-                      validatePeso: (value) {
-                        final error = pesoError(value);
-                        if (error != null) _firstInvalidFieldKey ??= _pesoFieldKey;
-                        return error;
-                      },
-                      validateAltura: (value) {
-                        final error = alturaError(value);
-                        if (error != null) {
-                          _firstInvalidFieldKey ??= _alturaFieldKey;
-                        }
-                        return error;
-                      },
-                      // Contatos de emergência pelo mesmo slot da aba
-                      // Perfil: pede o cadastro de forma explícita, mas
-                      // deixa pular (o cartão de emergência funciona igual
-                      // quando os contatos forem adicionados depois).
-                      emergencyContacts: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Contatos de emergência',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
+                      const SizedBox(height: 24),
+                      ProfileFormCard(
+                        nomeFieldKey: _nomeFieldKey,
+                        nomeController: _nomeController,
+                        cpfFieldKey: _cpfFieldKey,
+                        cpfController: _cpfController,
+                        telefoneFieldKey: _telefoneFieldKey,
+                        telefoneController: _telefoneController,
+                        pesoFieldKey: _pesoFieldKey,
+                        pesoController: _pesoController,
+                        alturaFieldKey: _alturaFieldKey,
+                        alturaController: _alturaController,
+                        observacoesController: _observacoesController,
+                        dataNascimento: _dataNascimento,
+                        tipoSanguineo: _tipoSanguineo,
+                        alergias: _alergias,
+                        condicoesCronicas: _condicoesCronicas,
+                        consentGranted: _consentGranted,
+                        consentAt: null,
+                        saveLabel: 'Salvar e começar',
+                        onTipoSanguineoChanged: (value) {
+                          setState(() => _tipoSanguineo = value);
+                        },
+                        onAlergiasChanged: (values) {
+                          setState(() => _alergias = values);
+                        },
+                        onCondicoesCronicasChanged: (values) {
+                          setState(() => _condicoesCronicas = values);
+                        },
+                        onConsentChanged: (value) {
+                          setState(() => _consentGranted = value ?? false);
+                        },
+                        onSelectBirthDate: _selectBirthDate,
+                        onSave: _saveAndStart,
+                        onInvalidField: (fieldKey) =>
+                            _firstInvalidFieldKey ??= fieldKey,
+                        validateCpf: (value) {
+                          final error = cpfError(value);
+                          if (error != null)
+                            _firstInvalidFieldKey ??= _cpfFieldKey;
+                          return error;
+                        },
+                        validateTelefone: (value) {
+                          final error = telefoneError(value);
+                          if (error != null) {
+                            _firstInvalidFieldKey ??= _telefoneFieldKey;
+                          }
+                          return error;
+                        },
+                        validatePeso: (value) {
+                          final error = pesoError(value);
+                          if (error != null)
+                            _firstInvalidFieldKey ??= _pesoFieldKey;
+                          return error;
+                        },
+                        validateAltura: (value) {
+                          final error = alturaError(value);
+                          if (error != null) {
+                            _firstInvalidFieldKey ??= _alturaFieldKey;
+                          }
+                          return error;
+                        },
+                        // Contatos de emergência pelo mesmo slot da aba
+                        // Perfil: pede o cadastro de forma explícita, mas
+                        // deixa pular (o cartão de emergência funciona igual
+                        // quando os contatos forem adicionados depois).
+                        emergencyContacts: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Contatos de emergência',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Quem deve ser avisado se algo acontecer com '
-                            'você? Cadastre pelo menos uma pessoa de '
-                            'confiança — os contatos aparecem no seu cartão '
-                            'de emergência e ficam salvos só neste aparelho.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              height: 1.4,
+                            const SizedBox(height: 4),
+                            Text(
+                              'Quem deve ser avisado se algo acontecer com '
+                              'você? Cadastre pelo menos uma pessoa de '
+                              'confiança — os contatos aparecem no seu cartão '
+                              'de emergência e ficam salvos só neste aparelho.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                height: 1.4,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          EmergencyContactsCard(
-                            contacts: _contacts,
-                            isDark: theme.brightness == Brightness.dark,
-                            onAdd: () => _addOrEditContact(),
-                            onEdit: _addOrEditContact,
-                            onRemove: _removeContact,
-                          ),
-                        ],
+                            const SizedBox(height: 10),
+                            EmergencyContactsCard(
+                              contacts: _contacts,
+                              isDark: theme.brightness == Brightness.dark,
+                              onAdd: () => _addOrEditContact(),
+                              onEdit: _addOrEditContact,
+                              onRemove: _removeContact,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextButton.icon(
-                      onPressed: _skip,
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                      label: const Text('Pular por agora'),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      TextButton.icon(
+                        onPressed: _skip,
+                        icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                        label: const Text('Pular por agora'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
