@@ -8,8 +8,13 @@ import 'package:remedios_app_flutter/services/database_key/linux_database_key_st
 /// Cofre de chaves Linux (ADR 0010, F5): o caminho de fallback — sem
 /// secret service — grava a DEK em arquivo 0600 com aviso explícito, com
 /// compare-and-set (nunca sobrescreve). O caminho libsecret só existe com
-/// um cofre real no ambiente (headless: fallback).
+/// um cofre real no ambiente (headless: fallback). Fora do Linux a suíte
+/// não roda: o cofre exerce FFI de SO (chmod(2) via DynamicLibrary).
 void main() {
+  if (!Platform.isLinux) {
+    // Fora do Linux não há chmod(2) nem cofre local — nada a testar aqui.
+    return;
+  }
   late Directory home;
 
   setUp(() {

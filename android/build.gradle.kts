@@ -26,7 +26,11 @@ subprojects {
 // plugin Android e não tem os tipos AGP no classpath do Kotlin DSL.
 // (Descoberto ao ligar o build de APK no CI — native-builds.yml, 25/12/2026.)
 subprojects {
-    afterEvaluate {
+    // :app já foi avaliado via evaluationDependsOn acima — registrar
+    // afterEvaluate nele lança "project is already evaluated"; e o app
+    // já compila contra o compileSdk do Flutter (36).
+    if (name != "app") {
+        afterEvaluate {
         val android = extensions.findByName("android") ?: return@afterEvaluate
         try {
             val current = android.javaClass
@@ -40,6 +44,7 @@ subprojects {
             }
         } catch (_: Exception) {
             // módulo sem compileSdk sobrescritível — deixa como está.
+        }
         }
     }
 }

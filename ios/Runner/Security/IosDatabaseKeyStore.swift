@@ -219,18 +219,9 @@ final class DatabaseKeyStore {
 
         var attributes = baseKeychainQuery()
         attributes[kSecValueData as String] = keyData
-        // Persist the key in the Keychain (otherwise it would only live in memory).
-        attributes[kSecAttrIsPermanent as String] = kCFBooleanTrue
         // Device-only, available after first unlock — matches Android's
         // `setUserAuthenticationRequired(false)` + Keystore default.
         attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-
-        #if os(macOS)
-        // macOS requires the data-protection keychain (introduced in 10.15);
-        // without this flag, SecItemAdd uses the legacy file-based keychain
-        // which has different access semantics.
-        attributes[kSecUseDataProtectionKeychain as String] = kCFBooleanTrue
-        #endif
 
         let status = SecItemAdd(attributes as CFDictionary, nil)
         guard status == errSecSuccess else {
@@ -253,15 +244,15 @@ final class DatabaseKeyStore {
     }
 
     private func baseKeychainQuery() -> [String: Any] {
+        // iOS: `kSecAttrKeyTypeAES` é indisponível (itens kSecClassKey/AES são
+        // macOS-only — descoberto no primeiro build de iOS do CI, 25/12/2026).
+        // O KEK de 32 bytes vive como item generic-password: mesmo cofre do
+        // Keychain, hardware-backed, com a mesma política de acessibilidade.
         var query: [String: Any] = [
-            kSecClass as String: kSecClassKey,
-            kSecAttrKeyType as String: kSecAttrKeyTypeAES,
+            kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: keychainService,
             kSecAttrAccount as String: keychainAccount,
         ]
-        #if os(macOS)
-        query[kSecUseDataProtectionKeychain as String] = kCFBooleanTrue
-        #endif
         return query
     }
 

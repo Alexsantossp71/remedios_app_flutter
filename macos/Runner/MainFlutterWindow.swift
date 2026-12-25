@@ -17,7 +17,9 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
-    registerDatabaseKeyStoreChannel(flutterViewController.binaryMessenger)
+    // O messenger vive no engine (FlutterViewController não expõe
+    // binaryMessenger no FlutterMacOS — descoberto no CI, 25/12/2026).
+    registerDatabaseKeyStoreChannel(flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()
   }
