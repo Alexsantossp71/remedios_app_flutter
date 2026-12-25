@@ -6,9 +6,18 @@ import 'package:remedios_app_flutter/models/treatment_draft.dart';
 import 'package:remedios_app_flutter/widgets/treatment_form_dialog.dart';
 
 void main() {
-  Widget buildSubject(TreatmentDraft draft) {
+  Widget buildSubject(
+    TreatmentDraft draft, {
+    DateTime Function()? nowProvider,
+  }) {
     return MaterialApp(
-      home: Scaffold(body: TreatmentFormDialog(draft: draft)),
+      home: Scaffold(
+        body: TreatmentFormDialog(
+          draft: draft,
+          nowProvider:
+              nowProvider ?? () => DateTime(2026, 12, 25, 12, 0),
+        ),
+      ),
     );
   }
 
@@ -44,17 +53,23 @@ void main() {
     expect(find.widgetWithText(Chip, '00:00'), findsOneWidget);
   });
 
-  testWidgets('rascunho sem horários mantém o 08:00 padrão', (tester) async {
+  testWidgets('rascunho sem horários ancora a 1ª dose no agora', (
+    tester,
+  ) async {
     const draft = TreatmentDraft(name: 'LOSARTANA');
 
-    await tester.pumpWidget(buildSubject(draft));
+    // Início ao meio-dia (relógio injetado): a 1ª dose nasce às 12:00 —
+    // não num 08:00 retroativo, muito menos na meia-noite do preset de 8h.
+    await tester.pumpWidget(
+      buildSubject(draft, nowProvider: () => DateTime(2026, 12, 25, 12, 0)),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Continuar'));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(Chip, '08:00'), findsOneWidget);
-    expect(find.widgetWithText(Chip, '12:00'), findsNothing);
+    expect(find.widgetWithText(Chip, '12:00'), findsOneWidget);
+    expect(find.widgetWithText(Chip, '08:00'), findsNothing);
   });
 
   testWidgets(

@@ -4,8 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:remedios_app_flutter/widgets/treatment_form_dialog.dart';
 
 void main() {
-  Widget buildSubject() {
-    return const MaterialApp(home: Scaffold(body: TreatmentFormDialog()));
+  /// Meio-dia — o cenário da avaliação de 25/12/2026: tratamento iniciado
+  /// às 12h não pode nascer com 1ª dose às 08h retroativas.
+  DateTime atNoon() => DateTime(2026, 12, 25, 12, 0);
+
+  Widget buildSubject({DateTime Function()? nowProvider}) {
+    return MaterialApp(
+      home: Scaffold(
+        body: TreatmentFormDialog(nowProvider: nowProvider ?? atNoon),
+      ),
+    );
   }
 
   /// V4 em passos: os horários vivem no passo 2. Preenche o nome (obriga-
@@ -36,11 +44,13 @@ void main() {
   testWidgets('tapping the lunch preset adds 12:00 to the dose-time list', (
     tester,
   ) async {
-    await tester.pumpWidget(buildSubject());
+    await tester.pumpWidget(
+      buildSubject(nowProvider: () => DateTime(2026, 12, 25, 9, 30)),
+    );
     await tester.pumpAndSettle();
     await openStep2(tester);
 
-    // New treatment starts with 08:00 only.
+    // Tratamento iniciado às 09:30: o almoço não está pré-marcado.
     expect(find.widgetWithText(Chip, '12:00'), findsNothing);
 
     await tester.tap(find.widgetWithText(ActionChip, 'Almoço 12:00'));
@@ -52,7 +62,9 @@ void main() {
   testWidgets('tapping a routine preset twice toggles the time off', (
     tester,
   ) async {
-    await tester.pumpWidget(buildSubject());
+    await tester.pumpWidget(
+      buildSubject(nowProvider: () => DateTime(2026, 12, 25, 9, 30)),
+    );
     await tester.pumpAndSettle();
     await openStep2(tester);
 
@@ -72,16 +84,18 @@ void main() {
     await tester.pumpAndSettle();
     await openStep2(tester);
 
-    // 08:00 is pre-added for a new treatment: the toggle removes it instead
-    // of duplicating.
-    expect(find.widgetWithText(Chip, '08:00'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ActionChip, 'Café 08:00'));
+    // Início ao meio-dia: 12:00 está pré-adicionado — o toggle remove em
+    // vez de duplicar.
+    expect(find.widgetWithText(Chip, '12:00'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ActionChip, 'Almoço 12:00'));
     await tester.pump();
-    expect(find.widgetWithText(Chip, '08:00'), findsNothing);
+    expect(find.widgetWithText(Chip, '12:00'), findsNothing);
   });
 
   testWidgets('added times stay sorted in the dose-time list', (tester) async {
-    await tester.pumpWidget(buildSubject());
+    await tester.pumpWidget(
+      buildSubject(nowProvider: () => DateTime(2026, 12, 25, 9, 30)),
+    );
     await tester.pumpAndSettle();
     await openStep2(tester);
 
@@ -94,7 +108,7 @@ void main() {
         .widgetList<Chip>(find.byType(Chip))
         .map((chip) => (chip.label as Text).data)
         .toList();
-    expect(order, ['08:00', '12:00', '19:00']);
+    expect(order, ['09:30', '12:00', '19:00']);
   });
 
   testWidgets('shows a preview of the upcoming doses', (tester) async {
@@ -102,7 +116,8 @@ void main() {
     await tester.pumpAndSettle();
     await openStep2(tester);
 
-    // Novo tratamento já vem com 08:00: a prévia existe e usa o rótulo.
+    // Novo tratamento ancorado no agora (12:00): a prévia existe e usa o
+    // rótulo.
     expect(find.textContaining('Próximas doses:'), findsOneWidget);
   });
 }

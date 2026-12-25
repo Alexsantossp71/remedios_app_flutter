@@ -23,6 +23,7 @@ class PrescriptionReviewScreen extends StatefulWidget {
     super.key,
     required this.result,
     this.catalogFuture,
+    this.nowProvider,
   });
 
   final PrescriptionReadResult result;
@@ -30,6 +31,11 @@ class PrescriptionReviewScreen extends StatefulWidget {
   /// Sobrescrita para testes: sem ela, o catálogo real (25 mil itens) é lido
   /// do asset via [MedicineData.load].
   final Future<List<Medicine>>? catalogFuture;
+
+  /// Relógio injetável (padrão: DateTime.now). Medicamento sem horários
+  /// lidos da receita ancora a 1ª dose no agora — início do tratamento —
+  /// e não num 08:00 retroativo fixo (avaliação de 25/12/2026).
+  final DateTime Function()? nowProvider;
 
   @override
   State<PrescriptionReviewScreen> createState() =>
@@ -80,12 +86,12 @@ class _EditableDoctor {
 }
 
 class _EditableMed {
-  _EditableMed(this.original)
+  _EditableMed(this.original, {DoseTime? firstDoseDefault})
     : name = TextEditingController(text: original.nome),
       dosage = TextEditingController(text: original.dosagem),
       presentation = original.apresentacao,
       times = original.suggestedDoseTimes.isEmpty
-          ? <DoseTime>[const DoseTime(hour: 8, minute: 0)]
+          ? <DoseTime>[firstDoseDefault ?? const DoseTime(hour: 8, minute: 0)]
           : original.suggestedDoseTimes.toList(),
       frequency =
           original.vezesPorSemana != null || original.diasDaSemana.isNotEmpty
@@ -149,7 +155,13 @@ class _PrescriptionReviewScreenState extends State<PrescriptionReviewScreen> {
   @override
   void initState() {
     super.initState();
-    _meds = widget.result.medicamentos.map(_EditableMed.new).toList();
+    // Âncora da 1ª dose quando a receita não trouxer horários: o agora
+    // (início do tratamento), não um 08:00 fixo.
+    final now = widget.nowProvider?.call() ?? DateTime.now();
+    final firstDoseDefault = DoseTime(hour: now.hour, minute: now.minute);
+    _meds = widget.result.medicamentos
+        .map((med) => _EditableMed(med, firstDoseDefault: firstDoseDefault))
+        .toList();
     if (widget.result.medico?.hasAnything ?? false) {
       _doctor = _EditableDoctor(widget.result.medico!);
     }
@@ -233,7 +245,7 @@ class _PrescriptionReviewScreenState extends State<PrescriptionReviewScreen> {
   }
 
   TimeOfDay _firstDoseTime(_EditableMed med) => med.times.isEmpty
-      ? const TimeOfDay(hour: 8, minute: 0)
+      ? TimeOfDay.now()
       : TimeOfDay(hour: med.times.first.hour, minute: med.times.first.minute);
 
   /// "A cada Xh" na conferência, igual ao formulário: pergunta a 1ª toma e

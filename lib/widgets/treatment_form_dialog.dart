@@ -26,9 +26,17 @@ class TreatmentFormDialog extends StatefulWidget {
     this.prescriptionDoctor,
     this.doctorCatalog = const [],
     this.prescriptionHistory = const [],
+    this.nowProvider,
   });
 
   final Treatment? initialTreatment;
+
+  /// Relógio injetável (padrão: DateTime.now). O tratamento NOVO ancora a
+  /// 1ª dose no momento em que começa — o "agora" de quem está cadastrando
+  /// (avaliação de 25/12/2026: preenchido às 12h, a 1ª dose não pode nascer
+  /// às 08h retroativas, muito menos às 00h). Testes fixam o valor para
+  /// manter a suíte determinística.
+  final DateTime Function()? nowProvider;
 
   /// Rascunho de leitura automática (receita por OCR): preenche o formulário
   /// de um tratamento NOVO — nunca usado quando [initialTreatment] existe.
@@ -62,6 +70,16 @@ class _TreatmentFormDialogState extends State<TreatmentFormDialog> {
   final _prescriberCrmController = TextEditingController();
   final _prescriberUfController = TextEditingController();
   final List<DoseTime> _doseTimes = [];
+
+  /// "Agora" do cadastro — relógio injetável do widget (ver [TreatmentFormDialog.nowProvider]).
+  DateTime get _now => widget.nowProvider?.call() ?? DateTime.now();
+
+  /// Âncora da 1ª dose de um tratamento novo: o momento de início (agora),
+  /// nunca um horário fixo retroativo. "A cada Xh" parte daqui.
+  DoseTime get _firstDoseDefault {
+    final now = _now;
+    return DoseTime(hour: now.hour, minute: now.minute);
+  }
 
   late final Future<List<Medicine>> _medicineCatalogFuture;
   String _medicineQuery = '';
@@ -144,7 +162,7 @@ class _TreatmentFormDialogState extends State<TreatmentFormDialog> {
         if (draft.doseTimes.isNotEmpty) {
           _doseTimes.addAll(draft.doseTimes);
         } else {
-          _doseTimes.add(const DoseTime(hour: 8, minute: 0));
+          _doseTimes.add(_firstDoseDefault);
         }
         _endDate = draft.endDate;
         // Frequência lida da receita ("dia sim, dia não" vira
@@ -159,7 +177,7 @@ class _TreatmentFormDialogState extends State<TreatmentFormDialog> {
         _prefillPrescriberFromDoctor(widget.prescriptionDoctor);
         return;
       }
-      _doseTimes.add(const DoseTime(hour: 8, minute: 0));
+      _doseTimes.add(_firstDoseDefault);
       _prefillPrescriberFromDoctor(widget.prescriptionDoctor);
       return;
     }
@@ -282,14 +300,19 @@ class _TreatmentFormDialogState extends State<TreatmentFormDialog> {
   }
 
   /// "A cada Xh" é âncora na primeira dose (convenção médica), não no
-  /// relógio: pergunta a 1ª toma e gera o dia inteiro de uma vez.
+  /// relógio: pergunta a 1ª toma e gera o dia inteiro de uma vez. Sem
+  /// horários ainda, o seletor abre no agora (início do tratamento) —
+  /// não num 08:00 retroativo.
   Future<void> _applyInterval(int intervalHours) async {
     final anchor = _doseTimes.isNotEmpty
         ? TimeOfDay(
             hour: _doseTimes.first.hour,
             minute: _doseTimes.first.minute,
           )
-        : const TimeOfDay(hour: 8, minute: 0);
+        : TimeOfDay(
+            hour: _firstDoseDefault.hour,
+            minute: _firstDoseDefault.minute,
+          );
     final picked = await showTimePicker(
       context: context,
       initialTime: anchor,
