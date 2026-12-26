@@ -199,8 +199,8 @@ class _TodayScreenState extends State<TodayScreen> {
                     onAction: reminderHealth == ReminderHealth.unavailable
                         ? null
                         : reminderHealth == ReminderHealth.inexact
-                        ? therapyProvider.requestExactAlarmsPermission()
-                        : therapyProvider.requestReminderPermission(),
+                        ? () => therapyProvider.requestExactAlarmsPermission()
+                        : () => therapyProvider.requestReminderPermission(),
                   ),
                 ),
               ),
