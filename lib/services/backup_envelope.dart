@@ -5,12 +5,30 @@
 /// tipa a fronteira do serviço em memória: `BackupService.exportAll()` devolve
 /// um [BackupEnvelope] e `restore` passa a consumir o tipo, eliminando o
 /// vazamento de `Map<String, dynamic>` na API pública.
+///
+/// Onda 1 (avaliação pós-3.5.0): integridade criptográfica do conteúdo.
+/// Novos backups carregam um [checksum] SHA-256 do conteúdo serializado das
+/// tabelas; a leitura recalcula e rejeita arquivo corrompido ou alterado
+/// (troca de valores entre tabelas, edição manual do JSON, download
+/// truncado). O campo cobre SÓ `tables`: metadados (versões, carimbo) não
+/// invalidam o conteúdo — e o mesmo checksum permite comparar dois backups
+/// quanto ao conteúdo. Backups antigos sem checksum continuam aceitos (a
+/// verificação é opcional por design, não por omissão); nos backups
+/// criptografados o checksum soma-se ao MAC do AES-GCM — a autenticação
+/// forte continua sendo a do envelope criptografado.
+library;
+
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+
 class BackupEnvelope {
   const BackupEnvelope({
     required this.formatVersion,
     required this.schemaVersion,
     required this.exportedAt,
     required this.tables,
+    this.checksum,
   });
 
   /// Marcador de origem: arquivos de outros apps/JSONs soltos são rejeitados.
@@ -33,23 +51,44 @@ class BackupEnvelope {
   /// ordem de inserção é responsabilidade do [BackupService]).
   final Map<String, List<Map<String, dynamic>>> tables;
 
+  /// SHA-256 (hex) do conteúdo serializado das tabelas. Nulo em backups
+  /// antigos — a ausência não rejeita o arquivo.
+  final String? checksum;
+
+  /// Checksum canônico do conteúdo: SHA-256 do `jsonEncode` das tabelas.
+  ///
+  /// O `jsonEncode` de `Map` é determinístico em Dart (LinkedHashMap
+  /// preserva a ordem de inserção) e o round-trip JSON preserva a ordem de
+  /// chaves e a representação de números — por isso a mesma expressão
+  /// reconstrói o valor idêntico na exportação e na leitura.
+  static String computeChecksum(
+    Map<String, List<Map<String, dynamic>>> tables,
+  ) => sha256.convert(utf8.encode(jsonEncode(tables))).toString();
+
   /// Serializa para o mapa JSON do formato estável do arquivo de backup.
+  ///
+  /// O checksum é calculado aqui (e não na exportação) para que TODO
+  /// envelope serializado por este app saia com integridade declarada,
+  /// inclusive envelopes construídos direto em testes.
   Map<String, dynamic> toJson() => {
     'app': appMarker,
     'formatVersion': formatVersion,
     'schemaVersion': schemaVersion,
     'exportedAt': exportedAt.toUtc().toIso8601String(),
+    'checksum': checksum ?? computeChecksum(tables),
     'tables': tables,
   };
 
   /// Faz o parse de um backup decodificado (ex.: `jsonDecode` de um arquivo)
-  /// validando marcador, versões e estrutura das tabelas.
+  /// validando marcador, versões, integridade e estrutura das tabelas.
   ///
   /// Lança [BackupFormatException] quando o arquivo não é um backup válido
-  /// deste app, é de formato/schema mais novo que o app suporta, ou tem
-  /// estrutura de tabela inválida. As chaves de integridade por linha
-  /// (PKs/FKs) são validadas pelo `BackupService.restore`, que conhece a
-  /// ordem e a dependência entre tabelas.
+  /// deste app, é de formato/schema mais novo que o app suporta, tem
+  /// estrutura de tabela inválida OU não confere com o checksum declarado
+  /// (conteúdo corrompido/alterado — nada é restaurado). Backups antigos
+  /// sem checksum passam pela mesma leitura. As chaves de integridade por
+  /// linha (PKs/FKs) são validadas pelo `BackupService.restore`, que
+  /// conhece a ordem e a dependência entre tabelas.
   factory BackupEnvelope.fromJson(Map<String, dynamic> raw) {
     if (raw['app'] != appMarker) {
       throw const BackupFormatException(
@@ -102,6 +141,21 @@ class BackupEnvelope {
         ? DateTime.tryParse(exportedAtRaw)
         : null;
 
+    // Integridade (Onda 1): o checksum declarado é recalculado sobre as
+    // tabelas JÁ parseadas — divergência significa conteúdo corrompido ou
+    // alterado, e a leitura inteira falha antes de qualquer alteração no
+    // banco. Ausente (backups antigos) = sem verificação, aceito igual.
+    final declaredChecksum = raw['checksum'];
+    if (declaredChecksum is String && declaredChecksum.isNotEmpty) {
+      final actual = computeChecksum(tables);
+      if (actual != declaredChecksum) {
+        throw const BackupFormatException(
+          'O conteúdo do backup não confere com o checksum registrado — '
+          'arquivo corrompido ou alterado. Nada foi restaurado.',
+        );
+      }
+    }
+
     return BackupEnvelope(
       formatVersion: format,
       schemaVersion: schema,
@@ -109,6 +163,9 @@ class BackupEnvelope {
       // o campo é informativo e não participa da validação.
       exportedAt: exportedAt ?? DateTime.now(),
       tables: tables,
+      checksum: declaredChecksum is String && declaredChecksum.isNotEmpty
+          ? declaredChecksum
+          : null,
     );
   }
 

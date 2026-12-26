@@ -91,6 +91,29 @@ class BackupService {
     return 'remedios-backup-$date-$time.json';
   }
 
+  /// Conta o conteúdo de um envelope SEM tocar no banco — base da prévia
+  /// de restauração (Onda 1 da avaliação pós-3.5.0): o usuário vê O QUE o
+  /// arquivo contém (quantos tratamentos, doses, médicos…) e SÓ ENTÃO
+  /// autoriza a substituição de tudo. A mesma [RestoreSummary] do pós-
+  /// restore é reutilizada para que o "antes" e o "depois" usem as mesmas
+  /// palavras na UI.
+  static RestoreSummary summarize(BackupEnvelope backup) {
+    int count(String table) => backup.tables[table]?.length ?? 0;
+    return RestoreSummary(
+      treatments: count('treatments'),
+      doseEvents: count('dose_events'),
+      doctors: count('doctors'),
+      consultations: count('consultations'),
+      healthPlans: count('health_plans'),
+      hasUserProfile: count('user_profile') > 0,
+      emergencyContacts: count('emergency_contacts'),
+      exams: count('exams'),
+      labResults: count('lab_results'),
+      prescriptionRecords: count('treatment_prescriptions'),
+      interactionChecks: count('ai_interaction_reports'),
+    );
+  }
+
   /// Exporta todas as tabelas para um envelope tipado, serializável em JSON
   /// via [BackupEnvelope.toJson] (formato de arquivo estável).
   Future<BackupEnvelope> exportAll() async {
