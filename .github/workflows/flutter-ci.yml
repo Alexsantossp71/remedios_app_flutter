@@ -85,17 +85,19 @@ jobs:
             /^LF:/ { lf = substr($0, 4) }
             /^LH:/ { lh = substr($0, 4) }
             /^end_of_record$/ {
-              tlf += lf; tlh += lh
               pct = (lf > 0 ? 100 * lh / lf : 0)
               printf "%.1f%% %s (%d/%d lines)\n", pct, sf, lh, lf
             }
           ' coverage/lcov.info | sort -n > coverage_per_file.txt
-          TOTAL=$(awk -v t="$tlf" -v h="$tlh" 'BEGIN { if (t > 0) printf "%.1f%%", 100 * h / t; else printf "0.0%%" }')
-          TOTAL_NUM=$(awk -v t="$tlf" -v h="$tlh" 'BEGIN { if (t > 0) printf "%.1f", 100 * h / t; else printf "0.0" }')
+          # Totais: o awk do pipe NÃO exporta variáveis para o shell — o
+          # total tem que ser impresso por um awk próprio e capturado aqui.
+          read -r TLH TLF < <(awk -F: '/^LF:/ { lf += $2 } /^LH:/ { lh += $2 } END { print lh + 0, lf + 0 }' coverage/lcov.info)
+          TOTAL_NUM=$(awk -v t="$TLF" -v h="$TLH" 'BEGIN { if (t > 0) printf "%.1f", 100 * h / t; else printf "0.0" }')
+          TOTAL="${TOTAL_NUM}%"
           {
             echo "## Line coverage (lcov)"
             echo ""
-            echo "**Total: ${TOTAL}** (${tlh}/${tlf} lines)"
+            echo "**Total: ${TOTAL}** (${TLH}/${TLF} lines)"
             echo ""
             echo "Minimum floor (M4 gate): ${COVERAGE_FLOOR}%"
             echo ""
