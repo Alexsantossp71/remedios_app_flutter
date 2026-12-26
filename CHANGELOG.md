@@ -1,5 +1,19 @@
 # Changelog
 
+## [3.7.0](https://github.com/Alexsantossp71/remedios_app_flutter/compare/v3.6.0...v3.7.0) (2026-12-26)
+
+
+### Features
+
+* **observability:** capturador global de erros independente do Sentry (M3) ([69170be](https://github.com/Alexsantossp71/remedios_app_flutter/commit/69170be99fe5bffa8748ffb68ecf414ef8232e1e))
+
+
+### Bug Fixes
+
+* **ci:** primeiro ciclo de correcoes da onda 2 — assinaturas do SDK ([326d02c](https://github.com/Alexsantossp71/remedios_app_flutter/commit/326d02cd018fd17aaff49b07cc0c6bbfb3502829))
+* **ci:** total de cobertura calculado fora do pipe do awk (M4) ([b2f84bc](https://github.com/Alexsantossp71/remedios_app_flutter/commit/b2f84bc93f9ae78fdf32df45ae8a483399a007e9))
+* **consultation:** reverter status limpa returnDate herdado em vez de lancar ([a9a9ae4](https://github.com/Alexsantossp71/remedios_app_flutter/commit/a9a9ae4e8dcb05f110a6a90761e013fae37bacb8))
+
 ## [3.6.0](https://github.com/Alexsantossp71/remedios_app_flutter/compare/v3.5.0...v3.6.0) (2026-12-26)
 
 
