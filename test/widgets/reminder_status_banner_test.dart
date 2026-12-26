@@ -51,7 +51,11 @@ void main() {
     );
 
     expect(find.text('Lembretes podem atrasar'), findsOneWidget);
-    expect(find.textContaining('alarmes exatos'), findsOneWidget);
+    // textContaining é case-sensitive: a mensagem começa "Alarmes exatos".
+    expect(
+      find.textContaining(RegExp('alarmes exatos', caseSensitive: false)),
+      findsOneWidget,
+    );
     // CTA presente (pede a permissão de alarmes exatos no Android).
     expect(find.text('Permitir'), findsOneWidget);
     await tester.tap(find.text('Permitir'));
