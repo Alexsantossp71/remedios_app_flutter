@@ -5,6 +5,8 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'dose_notification_planner.dart';
+import 'reminder_health.dart';
+import 'reminder_scheduler.dart';
 
 /// Schedules system alarms for upcoming doses on mobile (APK).
 ///
@@ -13,7 +15,13 @@ import 'dose_notification_planner.dart';
 /// becomes a no-op behind [kIsWeb] so the same code path ships to both
 /// targets. Best-effort by contract: any plugin failure is logged and
 /// swallowed so the core treatment flows never depend on notifications.
-class NotificationService {
+///
+/// Onda 1 (avaliação pós-3.5.0): degradações deixam de ser silenciosas.
+/// Toda falha relevante (permissão negada, alarme exato indisponível,
+/// falha de inicialização/sincronização) é registrada no
+/// [ReminderHealthTracker] e exposta via [health], para que a tela Hoje
+/// avise o usuário em vez de deixar o alarme morrer no log.
+class NotificationService implements ReminderScheduler {
   NotificationService._();
 
   static final NotificationService instance = NotificationService._();
@@ -26,10 +34,16 @@ class NotificationService {
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
   bool _ready = false;
+  final ReminderHealthTracker _healthTracker = ReminderHealthTracker();
 
   /// True after a successful [init] on a mobile target. Providers use it to
   /// skip planning work that would be thrown away on web.
+  @override
   bool get isReady => _ready;
+
+  /// Estado corrente dos lembretes do sistema (Onda 1: verificável).
+  @override
+  ReminderHealth get health => _healthTracker.health;
 
   /// Idempotent: safe to call from `main()` regardless of platform.
   Future<void> init() async {
@@ -60,8 +74,10 @@ class NotificationService {
         ),
       );
       _ready = true;
+      await _evaluatePermission();
     } on PlatformException catch (error) {
       debugPrint('[NotificationService] init falhou: $error');
+      _healthTracker.onInitFailed();
     }
   }
 
@@ -69,10 +85,15 @@ class NotificationService {
   /// [doses] the planner projected. Going through the same replace on every
   /// sync (app start, treatment edit, dose status change) means no stale
   /// alarm survives an edit, an archive or a dose taken early.
+  @override
   Future<void> sync(List<PlannedDose> doses) async {
     if (kIsWeb || !_ready) return;
+    // Reavalia a permissão a cada sincronização: o usuário pode revogar
+    // (ou conceder) nas configurações do sistema entre uma sessão e outra.
+    await _evaluatePermission();
     try {
       await _plugin.cancelAll();
+      var hadExactFallback = false;
       for (final dose in doses) {
         // Alarm scheduling is instant-based: representing the local
         // wall-clock dose time in UTC keeps the exact same moment, so the
@@ -104,7 +125,9 @@ class NotificationService {
         } on PlatformException {
           // Exact alarms need the user to grant SCHEDULE_EXACT_ALARM on
           // Android 12+. Degrade to inexact instead of losing the reminder
-          // entirely.
+          // entirely — and record the degradation (Onda 1) em vez de
+          // engolir: o usuário vê que o aviso pode atrasar.
+          hadExactFallback = true;
           await _plugin.zonedSchedule(
             id: dose.notificationId,
             title: 'Hora do remédio',
@@ -116,8 +139,68 @@ class NotificationService {
           );
         }
       }
+      if (hadExactFallback) {
+        _healthTracker.onFallbackToInexact();
+      }
+      _healthTracker.onSyncSucceeded(scheduledAny: doses.isNotEmpty);
     } on PlatformException catch (error) {
       debugPrint('[NotificationService] sync falhou: $error');
+      _healthTracker.onSyncFailed();
+    }
+  }
+
+  /// Consulta best-effort do estado de permissão por plataforma.
+  ///
+  /// Android: `areNotificationsEnabled()` cobre todas as versões (o estado
+  /// real, não só o pedido em tela). iOS: `checkPermissions()` lê o status
+  /// concedido na inicialização. `null`/falha mantém o estado anterior.
+  Future<void> _evaluatePermission() async {
+    try {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android != null) {
+        _healthTracker.onPermissionResult(
+          await android.areNotificationsEnabled(),
+        );
+        return;
+      }
+      final ios = _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
+      if (ios != null) {
+        final options = await ios.checkPermissions();
+        _healthTracker.onPermissionResult(options?.isEnabled);
+      }
+    } on PlatformException catch (error) {
+      debugPrint('[NotificationService] consulta de permissão falhou: $error');
+    }
+  }
+
+  /// Abre as configurações de notificação do app no sistema (Android e iOS
+  /// expõem `openAppNotificationSettings`). Best-effort — o banner segue
+  /// orientando o caminho manual se a abertura falhar.
+  @override
+  Future<void> openSystemSettings() async {
+    if (kIsWeb || !_ready) return;
+    try {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android != null) {
+        await android.openAppNotificationSettings();
+        return;
+      }
+      final ios = _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >();
+      await ios?.openAppNotificationSettings();
+    } on PlatformException catch (error) {
+      debugPrint('[NotificationService] abrir configurações falhou: $error');
     }
   }
 

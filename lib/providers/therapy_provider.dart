@@ -7,18 +7,21 @@ import '../models/dose_event.dart';
 import '../models/prescription_record.dart';
 import '../models/treatment.dart';
 import '../services/dose_notification_planner.dart';
-import '../services/notification_service.dart';
+import '../services/reminder_health.dart';
+import '../services/reminder_scheduler.dart';
 import '../services/therapy_storage_service.dart';
 
 class TherapyProvider extends ChangeNotifier {
   TherapyProvider({
     TherapyStorageService? storage,
-    NotificationService? notifications,
+    ReminderScheduler? notifications,
   }) : _storage = storage ?? TherapyStorageService(),
-       _notifications = notifications ?? NotificationService.instance;
+       // Interface, não o singleton concreto: testes injetam fakes de
+       // agendador sem tocar em canais de plataforma (Onda 1).
+       _notifications = notifications;
 
   final TherapyStorageService _storage;
-  final NotificationService _notifications;
+  final ReminderScheduler? _notifications;
   final Uuid _uuid = const Uuid();
 
   List<Treatment> _treatments = [];
@@ -31,6 +34,18 @@ class TherapyProvider extends ChangeNotifier {
   UnmodifiableListView<Treatment> get activeTreatments => UnmodifiableListView(
     _treatments.where((treatment) => !treatment.isArchived),
   );
+
+  /// Estado dos lembretes do sistema na última sincronização (Onda 1):
+  /// `unknown` na web e quando não há agendador — os dois casos em que o
+  /// banner da tela Hoje deve ficar oculto.
+  ReminderHealth get reminderHealth =>
+      _notifications?.health ?? ReminderHealth.unknown;
+
+  /// Abre a tela de notificações do app nas configurações do sistema —
+  /// CTA do banner de lembretes. No-op na web e quando indisponível.
+  Future<void> openReminderSettings() async {
+    await _notifications?.openSystemSettings();
+  }
 
   /// Histórico de "quem receitou e em que dia", mais recente primeiro.
   UnmodifiableListView<PrescriptionRecord> get prescriptionRecords =>
@@ -207,13 +222,14 @@ class TherapyProvider extends ChangeNotifier {
   /// statuses (ADR 0005). Never throws: notifications are best-effort on top
   /// of the core flows, so any failure here is logged and swallowed.
   Future<void> _syncDoseNotifications() async {
-    if (!_notifications.isReady) return;
+    final scheduler = _notifications;
+    if (scheduler == null || !scheduler.isReady) return;
     try {
       final planned = const DoseNotificationPlanner().plan(
         treatments: activeTreatments.toList(),
         now: DateTime.now(),
       );
-      await _notifications.sync(planned);
+      await scheduler.sync(planned);
     } catch (error) {
       debugPrint('[TherapyProvider] notification sync falhou: $error');
     }

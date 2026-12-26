@@ -9,6 +9,7 @@ import '../models/dose_event.dart';
 import '../providers/consultation_provider.dart';
 import '../providers/doctor_provider.dart';
 import '../providers/therapy_provider.dart';
+import '../services/reminder_health.dart';
 import '../widgets/app_snack_bar.dart';
 import '../widgets/empty_illustration.dart';
 import '../widgets/empty_state.dart';
@@ -18,6 +19,7 @@ import 'today/widgets/capsule_confetti.dart';
 import 'today/widgets/consultation_card.dart';
 import 'today/widgets/dose_card.dart';
 import 'today/widgets/dose_timeline.dart';
+import 'today/widgets/reminder_status_banner.dart';
 import 'today/widgets/today_header.dart';
 
 // DoseCard é público e usado fora (testes); reexportado para não
@@ -87,6 +89,17 @@ class _TodayScreenState extends State<TodayScreen> {
     final streak = isToday ? _fullDaysStreak(therapyProvider) : 0;
     final isWideLayout = MediaQuery.sizeOf(context).width >= 900;
 
+    // Onda 1 — lembretes verificáveis: o alarme do sistema que não toca
+    // (permissão negada, alarme exato indisponível, falha de agendamento)
+    // deixa de ser silencioso. Aparece só no dia corrente, com tratamentos
+    // ativos e quando o estado realmente pede atenção — na web (lembrete
+    // in-app) e sem tratamentos o estado é `unknown`/pronto e nada muda.
+    final reminderHealth = therapyProvider.reminderHealth;
+    final showReminderBanner =
+        isToday &&
+        therapyProvider.activeTreatments.isNotEmpty &&
+        reminderHealth.needsAttention;
+
     Widget doseItem(int index) {
       final event = events[index];
       final treatment = therapyProvider.treatmentById(event.treatmentId);
@@ -118,10 +131,8 @@ class _TodayScreenState extends State<TodayScreen> {
                   : 'Dose pulada.',
               action: SnackBarAction(
                 label: 'Desfazer',
-                onPressed: () => therapyProvider.setDoseStatus(
-                  event,
-                  DoseStatus.pending,
-                ),
+                onPressed: () =>
+                    therapyProvider.setDoseStatus(event, DoseStatus.pending),
               ),
             );
           },
@@ -139,13 +150,12 @@ class _TodayScreenState extends State<TodayScreen> {
         ? SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 140),
             sliver: SliverGrid.builder(
-              gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisExtent: 178,
-                    crossAxisSpacing: 10,
-                    mainAxisSpacing: AppSpacing.md,
-                  ),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisExtent: 178,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: AppSpacing.md,
+              ),
               itemCount: events.length,
               itemBuilder: (context, index) => doseItem(index),
             ),
@@ -164,87 +174,99 @@ class _TodayScreenState extends State<TodayScreen> {
       // Design audit: Scrollbar visível no desktop para affordance de scroll.
       child: Scrollbar(
         child: CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-            sliver: SliverToBoxAdapter(
-              child: TodayHeader(
-                selectedDay: _selectedDay,
-                isToday: isToday,
-                adherence: adherence,
-                showProgressCard: !hasNothing,
-                streak: streak,
-                events: events,
-                consultationCount: consultations.length,
-                onSelectDay: _selectDay,
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+              sliver: SliverToBoxAdapter(
+                child: TodayHeader(
+                  selectedDay: _selectedDay,
+                  isToday: isToday,
+                  adherence: adherence,
+                  showProgressCard: !hasNothing,
+                  streak: streak,
+                  events: events,
+                  consultationCount: consultations.length,
+                  onSelectDay: _selectDay,
+                ),
               ),
             ),
-          ),
-          if (hasNothing)
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: EmptyState(
-                icon: Icons.wb_sunny_outlined,
-                illustration: EmptyIllustrationKind.freeDay,
-                title: 'Seu dia está livre',
-                description:
-                    'Nenhum medicamento ou consulta programada para este dia.',
-              ),
-            )
-          else ...[
-            // Seção de Consultas Médicas do Dia
-            if (consultations.isNotEmpty) ...[
+            if (showReminderBanner)
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
                 sliver: SliverToBoxAdapter(
-                  child: SectionHeader(
-                    title: 'Consultas Agendadas (${consultations.length})',
+                  child: ReminderStatusBanner(
+                    health: reminderHealth,
+                    onOpenSettings: reminderHealth == ReminderHealth.unavailable
+                        ? null
+                        : () => therapyProvider.openReminderSettings(),
                   ),
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                sliver: SliverList.separated(
-                  itemCount: consultations.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final consultation = consultations[index];
-                    final doctor = doctorProvider.doctors
-                        .where((d) => d.id == consultation.doctorId)
-                        .firstOrNull;
-                    return TodayConsultationCard(
-                      consultation: consultation,
-                      doctor: doctor,
-                      selectedDay: _selectedDay,
-                      onStatusChanged: (newStatus) async {
-                        final updated = consultation.copyWith(
-                          status: newStatus,
-                        );
-                        await consultationProvider.saveConsultation(updated);
-                      },
-                    );
-                  },
+            if (hasNothing)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: EmptyState(
+                  icon: Icons.wb_sunny_outlined,
+                  illustration: EmptyIllustrationKind.freeDay,
+                  title: 'Seu dia está livre',
+                  description:
+                      'Nenhum medicamento ou consulta programada para este dia.',
                 ),
-              ),
-            ],
+              )
+            else ...[
+              // Seção de Consultas Médicas do Dia
+              if (consultations.isNotEmpty) ...[
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                  sliver: SliverToBoxAdapter(
+                    child: SectionHeader(
+                      title: 'Consultas Agendadas (${consultations.length})',
+                    ),
+                  ),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  sliver: SliverList.separated(
+                    itemCount: consultations.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final consultation = consultations[index];
+                      final doctor = doctorProvider.doctors
+                          .where((d) => d.id == consultation.doctorId)
+                          .firstOrNull;
+                      return TodayConsultationCard(
+                        consultation: consultation,
+                        doctor: doctor,
+                        selectedDay: _selectedDay,
+                        onStatusChanged: (newStatus) async {
+                          final updated = consultation.copyWith(
+                            status: newStatus,
+                          );
+                          await consultationProvider.saveConsultation(updated);
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
 
-            // Seção de Medicamentos
-            if (events.isNotEmpty) ...[
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                sliver: SliverToBoxAdapter(
-                  child: SectionHeader(
-                    title: isToday
-                        ? 'Medicamentos de Hoje (${events.length})'
-                        : 'Medicamentos Programados (${events.length})',
+              // Seção de Medicamentos
+              if (events.isNotEmpty) ...[
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                  sliver: SliverToBoxAdapter(
+                    child: SectionHeader(
+                      title: isToday
+                          ? 'Medicamentos de Hoje (${events.length})'
+                          : 'Medicamentos Programados (${events.length})',
+                    ),
                   ),
                 ),
-              ),
-              medicationsSliver,
+                medicationsSliver,
+              ],
             ],
           ],
-        ],
-      ),
+        ),
       ),
     );
   }
