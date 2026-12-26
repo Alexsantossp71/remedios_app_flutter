@@ -68,8 +68,13 @@ jobs:
       # P2-3: make the testing debt visible. Summarizes lcov.info into the job
       # summary, keeps the raw lcov as an artifact and uploads to Codecov
       # (tokenless for public repos; set CODECOV_TOKEN to enable the badge).
-      - name: Coverage summary
+      # M4: the summary is also a GATE — total line coverage below
+      # COVERAGE_FLOOR fails the job, so coverage cannot drift down
+      # silently. Raise the floor over time; do not lower it to pass.
+      - name: Coverage summary and gate
         if: matrix.os == 'ubuntu-latest'
+        env:
+          COVERAGE_FLOOR: '55'
         run: |
           if [ ! -f coverage/lcov.info ]; then
             echo "coverage/lcov.info was not generated (tests likely did not run)"
@@ -86,10 +91,13 @@ jobs:
             }
           ' coverage/lcov.info | sort -n > coverage_per_file.txt
           TOTAL=$(awk -v t="$tlf" -v h="$tlh" 'BEGIN { if (t > 0) printf "%.1f%%", 100 * h / t; else printf "0.0%%" }')
+          TOTAL_NUM=$(awk -v t="$tlf" -v h="$tlh" 'BEGIN { if (t > 0) printf "%.1f", 100 * h / t; else printf "0.0" }')
           {
             echo "## Line coverage (lcov)"
             echo ""
             echo "**Total: ${TOTAL}** (${tlh}/${tlf} lines)"
+            echo ""
+            echo "Minimum floor (M4 gate): ${COVERAGE_FLOOR}%"
             echo ""
             echo "<details><summary>20 least covered files</summary>"
             echo ""
@@ -99,6 +107,10 @@ jobs:
             echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "Total line coverage: ${TOTAL} (${tlh}/${tlf} lines)"
+          if awk -v t="$TOTAL_NUM" -v m="$COVERAGE_FLOOR" 'BEGIN { exit !(t + 0 < m + 0) }'; then
+            echo "::error::Line coverage ${TOTAL}% is below the floor of ${COVERAGE_FLOOR}% (M4 gate). Add tests or raise covered code; do not lower the floor to pass."
+            exit 1
+          fi
 
       - name: Upload coverage artifact
         if: matrix.os == 'ubuntu-latest'
