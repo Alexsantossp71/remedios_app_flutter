@@ -1,5 +1,20 @@
 # Changelog
 
+## [3.6.0](https://github.com/Alexsantossp71/remedios_app_flutter/compare/v3.5.0...v3.6.0) (2026-12-26)
+
+
+### Features
+
+* **backup:** checksum SHA-256 de integridade no envelope do backup ([5944ad8](https://github.com/Alexsantossp71/remedios_app_flutter/commit/5944ad8237e0b8d5e8151fa4b55d6e12c9778da8))
+* **backup:** prévia do conteúdo real antes de restaurar ([e9592b5](https://github.com/Alexsantossp71/remedios_app_flutter/commit/e9592b5c67d39b91816d0ebb958766d3813ad488))
+* **reminders:** status verificável dos lembretes do sistema ([f361a1a](https://github.com/Alexsantossp71/remedios_app_flutter/commit/f361a1a47552a8d2fd2b39e0968b03792f2051ee))
+
+
+### Bug Fixes
+
+* **reminders:** CTA do banner em closures — VoidCallback não aceita Future ([401899b](https://github.com/Alexsantossp71/remedios_app_flutter/commit/401899bbf00ffa5465887538ac0f83d86701c084))
+* **reminders:** CTA do banner pede a permissão direto — API correta da v20.1.0 ([976ad2b](https://github.com/Alexsantossp71/remedios_app_flutter/commit/976ad2b2e1d2f3a25dbbb0586cdf31aad1abb9de))
+
 ## [3.5.0](https://github.com/Alexsantossp71/remedios_app_flutter/compare/v3.4.0...v3.5.0) (2026-12-25)
 
 
