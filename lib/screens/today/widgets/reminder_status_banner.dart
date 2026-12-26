@@ -14,18 +14,16 @@ import '../../../services/reminder_health.dart';
 /// de apresentação pura: estado e CTA vêm de fora (facilita o teste e
 /// mantém a regra no provider/tela).
 class ReminderStatusBanner extends StatelessWidget {
-  const ReminderStatusBanner({
-    super.key,
-    required this.health,
-    this.onOpenSettings,
-  });
+  const ReminderStatusBanner({super.key, required this.health, this.onAction});
 
   final ReminderHealth health;
 
-  /// CTA "Abrir configurações" — presente quando a correção depende de
-  /// ação do usuário no sistema (permissão negada, alarmes exatos). Para
-  /// falhas internas (`unavailable`) não há CTA: a orientação é textual.
-  final VoidCallback? onOpenSettings;
+  /// CTA "Permitir" — presente quando a correção depende de ação do
+  /// usuário no sistema (permissão de notificações negada ou alarmes
+  /// exatos indisponíveis). Para falhas internas (`unavailable`) não há
+  /// CTA: a orientação é textual. O destino do pedido é escolhido pela
+  /// tela (permissão de notificações vs alarmes exatos).
+  final VoidCallback? onAction;
 
   static String _titleFor(ReminderHealth health) => switch (health) {
     ReminderHealth.noPermission => 'Lembretes desativados',
@@ -105,12 +103,12 @@ class ReminderStatusBanner extends StatelessWidget {
                 ],
               ),
             ),
-            if (onOpenSettings != null) ...[
+            if (onAction != null) ...[
               const SizedBox(width: AppSpacing.sm),
               TextButton(
-                onPressed: onOpenSettings,
+                onPressed: onAction,
                 style: TextButton.styleFrom(foregroundColor: foregroundColor),
-                child: const Text('Ajustar'),
+                child: const Text('Permitir'),
               ),
             ],
           ],

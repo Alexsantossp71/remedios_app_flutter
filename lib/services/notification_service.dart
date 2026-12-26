@@ -179,11 +179,14 @@ class NotificationService implements ReminderScheduler {
     }
   }
 
-  /// Abre as configurações de notificação do app no sistema (Android e iOS
-  /// expõem `openAppNotificationSettings`). Best-effort — o banner segue
-  /// orientando o caminho manual se a abertura falhar.
+  /// (Re)pede a permissão de notificações pelo diálogo do sistema.
+  ///
+  /// Android: `requestNotificationsPermission()` (diálogo do Android 13+;
+  /// no-op nas versões anteriores — resultado `null` mantém o estado). iOS:
+  /// `requestPermissions(sound/alert/badge)` devolve o status atual
+  /// concedido. Best-effort — falhas só vão para o log.
   @override
-  Future<void> openSystemSettings() async {
+  Future<void> requestPermission() async {
     if (kIsWeb || !_ready) return;
     try {
       final android = _plugin
@@ -191,16 +194,46 @@ class NotificationService implements ReminderScheduler {
             AndroidFlutterLocalNotificationsPlugin
           >();
       if (android != null) {
-        await android.openAppNotificationSettings();
+        _healthTracker.onPermissionResult(
+          await android.requestNotificationsPermission(),
+        );
         return;
       }
       final ios = _plugin
           .resolvePlatformSpecificImplementation<
             IOSFlutterLocalNotificationsPlugin
           >();
-      await ios?.openAppNotificationSettings();
+      if (ios != null) {
+        final granted = await ios.requestPermissions(
+          sound: true,
+          alert: true,
+          badge: true,
+        );
+        _healthTracker.onPermissionResult(granted);
+      }
     } on PlatformException catch (error) {
-      debugPrint('[NotificationService] abrir configurações falhou: $error');
+      debugPrint('[NotificationService] pedido de permissão falhou: $error');
+    }
+  }
+
+  /// Pede a permissão de alarmes exatos do Android 12+
+  /// (`requestExactAlarmsPermission`) — CTA do banner quando os alarmes
+  /// caíram para o modo inexato. No-op fora do Android; o resultado não
+  /// muda o estado diretamente — a próxima sincronização reavalia o
+  /// fallback real de cada dose. Best-effort.
+  @override
+  Future<void> requestExactAlarms() async {
+    if (kIsWeb || !_ready) return;
+    try {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      await android?.requestExactAlarmsPermission();
+    } on PlatformException catch (error) {
+      debugPrint(
+        '[NotificationService] pedido de alarmes exatos falhou: $error',
+      );
     }
   }
 

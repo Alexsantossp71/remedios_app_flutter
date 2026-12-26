@@ -22,8 +22,16 @@ abstract interface class ReminderScheduler {
   /// arquivar ou tomar uma dose adiantada).
   Future<void> sync(List<PlannedDose> doses);
 
-  /// Abre a tela de configurações de notificação do app no sistema
-  /// (Android e iOS: `openAppNotificationSettings`). Best-effort: falhas
-  /// são ignoradas — o banner continua orientando o caminho manual.
-  Future<void> openSystemSettings();
+  /// (Re)pede a permissão de notificações direto pelo diálogo do sistema —
+  /// Android 13+: `requestNotificationsPermission()`; iOS:
+  /// `requestPermissions(alert/sound/badge)`. Em Android com negação
+  /// permanente o diálogo não abre e o resultado é `false` — o banner
+  /// permanece e orienta o caminho manual. Best-effort: falhas são
+  /// ignoradas, o estado em [health] manda.
+  Future<void> requestPermission();
+
+  /// Pede a permissão de alarmes exatos do Android 12+
+  /// (`requestExactAlarmsPermission`) — CTA do banner quando os alarmes
+  /// caíram para o modo inexato. No-op fora do Android. Best-effort.
+  Future<void> requestExactAlarms();
 }

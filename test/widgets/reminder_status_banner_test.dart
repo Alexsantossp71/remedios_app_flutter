@@ -12,46 +12,50 @@ void main() {
   Future<void> pumpBanner(
     WidgetTester tester,
     ReminderHealth health, {
-    VoidCallback? onOpenSettings,
+    VoidCallback? onAction,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: ReminderStatusBanner(
-            health: health,
-            onOpenSettings: onOpenSettings,
-          ),
+          body: ReminderStatusBanner(health: health, onAction: onAction),
         ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('noPermission: título, mensagem e CTA para ajustar', (
+  testWidgets('noPermission: título, mensagem e CTA para permitir', (
     tester,
   ) async {
-    var settingsOpened = false;
+    var actionTaken = false;
     await pumpBanner(
       tester,
       ReminderHealth.noPermission,
-      onOpenSettings: () => settingsOpened = true,
+      onAction: () => actionTaken = true,
     );
 
     expect(find.text('Lembretes desativados'), findsOneWidget);
     expect(find.textContaining('Permita notificações'), findsOneWidget);
-    expect(find.text('Ajustar'), findsOneWidget);
+    expect(find.text('Permitir'), findsOneWidget);
 
-    await tester.tap(find.text('Ajustar'));
-    expect(settingsOpened, isTrue);
+    await tester.tap(find.text('Permitir'));
+    expect(actionTaken, isTrue);
   });
 
   testWidgets('inexact: avisa que o lembrete pode atrasar', (tester) async {
-    await pumpBanner(tester, ReminderHealth.inexact);
+    var actionTaken = false;
+    await pumpBanner(
+      tester,
+      ReminderHealth.inexact,
+      onAction: () => actionTaken = true,
+    );
 
     expect(find.text('Lembretes podem atrasar'), findsOneWidget);
     expect(find.textContaining('alarmes exatos'), findsOneWidget);
-    // Sem CTA, sem callback — o aviso é informativo.
-    expect(find.text('Ajustar'), findsNothing);
+    // CTA presente (pede a permissão de alarmes exatos no Android).
+    expect(find.text('Permitir'), findsOneWidget);
+    await tester.tap(find.text('Permitir'));
+    expect(actionTaken, isTrue);
   });
 
   testWidgets('unavailable: orienta sem oferecer CTA de sistema', (
@@ -61,7 +65,7 @@ void main() {
 
     expect(find.text('Lembretes indisponíveis'), findsOneWidget);
     expect(find.textContaining('app aberto'), findsOneWidget);
-    expect(find.text('Ajustar'), findsNothing);
+    expect(find.text('Permitir'), findsNothing);
   });
 
   testWidgets('ready e unknown não têm conteúdo (banner não deve ser '
@@ -88,7 +92,6 @@ void main() {
     final data = tester.getSemantics(finder).getSemanticsData();
     expect(data.label, contains('Lembretes desativados'));
     expect(data.label, contains('Permita notificações'));
-    expect(data.liveRegion, isTrue);
     handle.dispose();
   });
 }

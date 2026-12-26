@@ -196,9 +196,11 @@ class _TodayScreenState extends State<TodayScreen> {
                 sliver: SliverToBoxAdapter(
                   child: ReminderStatusBanner(
                     health: reminderHealth,
-                    onOpenSettings: reminderHealth == ReminderHealth.unavailable
+                    onAction: reminderHealth == ReminderHealth.unavailable
                         ? null
-                        : () => therapyProvider.openReminderSettings(),
+                        : reminderHealth == ReminderHealth.inexact
+                        ? therapyProvider.requestExactAlarmsPermission()
+                        : therapyProvider.requestReminderPermission(),
                   ),
                 ),
               ),

@@ -121,9 +121,16 @@ void main() {
     expect(provider.reminderHealth, ReminderHealth.unknown);
   });
 
-  test('openReminderSettings chega ao agendador', () async {
-    await provider.openReminderSettings();
-    expect(scheduler.openSettingsCalls, 1);
+  test('requestReminderPermission chega ao agendador', () async {
+    await provider.requestReminderPermission();
+    expect(scheduler.requestPermissionCalls, 1);
+    expect(scheduler.requestExactAlarmsCalls, 0);
+  });
+
+  test('requestExactAlarmsPermission chega ao agendador', () async {
+    await provider.requestExactAlarmsPermission();
+    expect(scheduler.requestExactAlarmsCalls, 1);
+    expect(scheduler.requestPermissionCalls, 0);
   });
 
   test('falha do agendador não derruba o fluxo essencial de doses', () async {
@@ -149,7 +156,9 @@ class FakeReminderScheduler implements ReminderScheduler {
 
   final List<List<PlannedDose>> syncCalls = [];
 
-  int openSettingsCalls = 0;
+  int requestPermissionCalls = 0;
+
+  int requestExactAlarmsCalls = 0;
 
   @override
   Future<void> sync(List<PlannedDose> doses) async {
@@ -160,7 +169,12 @@ class FakeReminderScheduler implements ReminderScheduler {
   }
 
   @override
-  Future<void> openSystemSettings() async {
-    openSettingsCalls++;
+  Future<void> requestPermission() async {
+    requestPermissionCalls++;
+  }
+
+  @override
+  Future<void> requestExactAlarms() async {
+    requestExactAlarmsCalls++;
   }
 }

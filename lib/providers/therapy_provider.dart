@@ -41,10 +41,17 @@ class TherapyProvider extends ChangeNotifier {
   ReminderHealth get reminderHealth =>
       _notifications?.health ?? ReminderHealth.unknown;
 
-  /// Abre a tela de notificações do app nas configurações do sistema —
-  /// CTA do banner de lembretes. No-op na web e quando indisponível.
-  Future<void> openReminderSettings() async {
-    await _notifications?.openSystemSettings();
+  /// (Re)pede a permissão de notificações pelo diálogo do sistema —
+  /// CTA do banner quando a permissão está negada. No-op na web e
+  /// quando indisponível.
+  Future<void> requestReminderPermission() async {
+    await _notifications?.requestPermission();
+  }
+
+  /// Pede a permissão de alarmes exatos (Android 12+) — CTA do banner
+  /// quando os alarmes caíram para o modo inexato. No-op fora do Android.
+  Future<void> requestExactAlarmsPermission() async {
+    await _notifications?.requestExactAlarms();
   }
 
   /// Histórico de "quem receitou e em que dia", mais recente primeiro.
