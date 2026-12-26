@@ -44,11 +44,20 @@ import 'boot/boot_steps.dart';
 
 /// Configuração comum de MaterialApp (tema, locale, semantics).
 ///
-/// Todas as telas de entrada (BootLoader, gate do cofre, convite de perfil)
-/// ficam sob o [CookieConsentGate]: o banner de cookies acompanha o visitante
-/// até que ele aceite ou recuse — a decisão é a mesma em qualquer árvore.
+/// Único builder de MaterialApp do app (M7): as telas de entrada
+/// (BootLoader, gate do cofre, convite de perfil, landing, Termos) e o
+/// diário ([RemediosApp]) passam por aqui — tema, locale e delegates são
+/// declarados UMA vez e nunca divergem.
+///
+/// Todas as telas de entrada ficam sob o [CookieConsentGate]: o banner de
+/// cookies acompanha o visitante até que ele aceite ou recuse — a decisão
+/// é a mesma em qualquer árvore.
+///
+/// Locale único pt-BR (M10, ADR 0011): o público é nacional e não existe
+/// tradução; `en-US` declarado sem tradução só produzia telas mistas.
 MaterialApp _materialApp({required Widget home}) {
   return MaterialApp(
+    title: 'Meus Remédios',
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light(),
     darkTheme: AppTheme.dark(),
@@ -59,7 +68,7 @@ MaterialApp _materialApp({required Widget home}) {
       GlobalWidgetsLocalizations.delegate,
       GlobalCupertinoLocalizations.delegate,
     ],
-    supportedLocales: const [Locale('pt', 'BR'), Locale('en', 'US')],
+    supportedLocales: const [Locale('pt', 'BR')],
     // Cookies só existem no navegador — no nativo o banner não é montado.
     home: CookieConsentGate(enabled: kIsWeb, child: home),
   );
@@ -269,23 +278,10 @@ class RemediosApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Meus Remédios',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
-      locale: const Locale('pt', 'BR'),
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: const [Locale('pt', 'BR'), Locale('en', 'US')],
-      // Mesmo gate das telas de entrada: se o visitante chega ao diário sem
-      // ter decidido sobre cookies (entrou antes de decidir), o banner o
-      // segue até a decisão.
-      home: CookieConsentGate(enabled: kIsWeb, child: const MainShell()),
-    );
+    // M7: mesma configuração das telas de entrada — um só MaterialApp.
+    // Mesmo gate das telas de entrada: se o visitante chega ao diário sem
+    // ter decidido sobre cookies (entrou antes de decidir), o banner o
+    // segue até a decisão.
+    return _materialApp(home: const MainShell());
   }
 }
