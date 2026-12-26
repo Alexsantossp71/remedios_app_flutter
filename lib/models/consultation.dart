@@ -115,8 +115,13 @@ class Consultation {
         : (returnDate ?? this.returnDate);
 
     // returnDate is only meaningful when the consultation is completed.
-    // Reverting to a non-completed status clears it.
-    if (newStatus != ConsultationStatus.completed && newReturnDate != null) {
+    // SETTING one on a non-completed consultation is a programming error
+    // (ArgumentError); REVERTING a completed consultation to another
+    // status clears the inherited returnDate automatically — sem isso,
+    // cancelar uma consulta completada que tinha returnDate quebraria.
+    if (newStatus != ConsultationStatus.completed &&
+        returnDate != null &&
+        !clearReturnDate) {
       throw ArgumentError(
         'returnDate can only be set on a completed consultation',
       );
