@@ -305,32 +305,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   /// Restaura um backup .json escolhido pelo usuário, substituindo todos
   /// os dados atuais, e recarrega os sete providers (o backup cobre as
-  /// 10 tabelas — sem os providers de Exames e Laudos, as duas telas
+  /// 11 tabelas — sem os providers de Exames e Laudos, as duas telas
   /// seguiam mostrando os dados PRÉ-restauração até reiniciar o app).
+  ///
+  /// Onda 1 (avaliação pós-3.5.0) — a ordem da conversa mudou: antes o app
+  /// pedia "continuar?" GENÉRICO antes de saber o que o arquivo contia, e a
+  /// resposta sim destróia tudo antes da primeira validação real. Agora:
+  /// escolher arquivo → validar (marcador, versões, checksum, senha) →
+  /// prévia com o conteúdo REAL (data da exportação + contagens) → só
+  /// então a confirmação final. A destruição continua por último e nunca
+  /// acontece sem que o usuário tenha visto o que entrará no lugar.
   Future<void> _restoreBackup() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Restaurar backup'),
-        content: const Text(
-          'Restaurar substitui TUDO que está no app hoje (tratamentos, '
-          'doses, médicos, consultas, planos e perfil) pelo conteúdo do '
-          'arquivo escolhido. Esta ação não pode ser desfeita. Continuar?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Escolher arquivo e restaurar'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
     final String? text;
     try {
       text = await pickBackupJsonText();
@@ -361,7 +346,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         // Compatibilidade: backups JSON antigos continuam restauráveis.
         backup = decoded;
       }
+      // Valida marcador, versões e checksum ANTES de qualquer diálogo de
+      // confirmação — um arquivo inválido/corrompido nunca chega a oferecer
+      // a substituição dos dados.
       final envelope = BackupEnvelope.fromJson(backup);
+      if (!mounted) return;
+
+      final preview = BackupService.summarize(envelope);
+      final confirmed = await _confirmRestorePreview(
+        preview,
+        envelope.exportedAt.toLocal(),
+      );
+      if (!confirmed || !mounted) return;
+
       final summary = await BackupService.instance.restore(envelope);
       if (!mounted) return;
 
@@ -413,6 +410,60 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } finally {
       if (mounted) setState(() => _backupBusy = false);
     }
+  }
+
+  /// Prévia da restauração (Onda 1): diálogo com o conteúdo REAL do arquivo
+  /// validado — data da exportação, contagens por tipo de registro e o
+  /// aviso de substituição — antes de qualquer alteração no banco.
+  Future<bool> _confirmRestorePreview(
+    RestoreSummary preview,
+    DateTime exportedAt,
+  ) async {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final exportedLabel =
+        '${two(exportedAt.day)}/${two(exportedAt.month)}/${exportedAt.year} '
+        'às ${two(exportedAt.hour)}:${two(exportedAt.minute)}';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Restaurar este backup?'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Exportado em $exportedLabel.',
+              style: Theme.of(dialogContext).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Text('Contém: ${preview.describe()}.'),
+            const SizedBox(height: 12),
+            Text(
+              'Restaurar substitui TUDO que está no app hoje — os registros '
+              'acima entram no lugar dos dados atuais. Esta ação não pode '
+              'ser desfeita.',
+              style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                color: Theme.of(dialogContext).colorScheme.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Substituir tudo e restaurar'),
+          ),
+        ],
+      ),
+    );
+    return confirmed ?? false;
   }
 
   /// "Apagar meus dados": apagamento completo no aparelho (LGPD) — todos
