@@ -49,15 +49,16 @@ import 'boot/boot_steps.dart';
 /// diário ([RemediosApp]) passam por aqui — tema, locale e delegates são
 /// declarados UMA vez e nunca divergem.
 ///
-/// Todas as telas de entrada ficam sob o [CookieConsentGate]: o banner de
-/// cookies acompanha o visitante até que ele aceite ou recuse — a decisão
-/// é a mesma em qualquer árvore.
+/// [title] é contrato do E2E: apenas o diário ([RemediosApp]) define
+/// 'Meus Remédios' como document.title — o helper do Playwright usa isso
+/// para distinguir "shell renderizado" de "ainda nas telas de entrada"
+/// (e2e/utils/helpers.ts). Telas de entrada NÃO passam title.
 ///
 /// Locale único pt-BR (M10, ADR 0011): o público é nacional e não existe
 /// tradução; `en-US` declarado sem tradução só produzia telas mistas.
-MaterialApp _materialApp({required Widget home}) {
+MaterialApp _materialApp({required Widget home, String? title}) {
   return MaterialApp(
-    title: 'Meus Remédios',
+    title: title ?? '',
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light(),
     darkTheme: AppTheme.dark(),
@@ -279,9 +280,10 @@ class RemediosApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // M7: mesma configuração das telas de entrada — um só MaterialApp.
+    // title é exclusivo do diário: contrato do E2E (ver _materialApp).
     // Mesmo gate das telas de entrada: se o visitante chega ao diário sem
     // ter decidido sobre cookies (entrou antes de decidir), o banner o
     // segue até a decisão.
-    return _materialApp(home: const MainShell());
+    return _materialApp(home: const MainShell(), title: 'Meus Remédios');
   }
 }

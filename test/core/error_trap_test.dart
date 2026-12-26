@@ -114,8 +114,8 @@ void main() {
           reason: 'resposta do handler anterior repassada');
 
       resetErrorTrap();
-      expect(PlatformDispatcher.instance.onError, isNull,
-          reason: 'restore devolve o estado anterior (sem handler)');
+      expect(PlatformDispatcher.instance.onError, same(anterior),
+          reason: 'restore devolve o handler anterior');
     });
   });
 

@@ -17,19 +17,27 @@ void main() {
     await DatabaseService.instance.close();
   });
 
-  Doctor doctorOf(String id, String name, {String specialty = ''}) {
+  Doctor doctorOf(
+    String id,
+    String name, {
+    String specialty = '',
+    String phone = '',
+    String email = '',
+    String clinic = '',
+    String healthPlans = '',
+  }) {
     return Doctor(
       id: id,
       name: name,
       specialty: specialty,
       crm: '123456',
       crmState: 'SP',
-      phone: '(11) 98888-7777',
-      email: 'contato@exemplo.com.br',
-      clinic: 'Clínica Central',
+      phone: phone,
+      email: email,
+      clinic: clinic,
       city: 'São Paulo',
       state: 'SP',
-      healthPlans: 'Unimed',
+      healthPlans: healthPlans,
     );
   }
 
@@ -83,7 +91,15 @@ void main() {
   test('search varre todos os campos do diretório', () async {
     final provider = DoctorProvider();
     await provider.saveDoctor(
-      doctorOf('d1', 'Bruno Almeida', specialty: 'Cardiologia'),
+      doctorOf(
+        'd1',
+        'Bruno Almeida',
+        specialty: 'Cardiologia',
+        phone: '(11) 98888-7777',
+        email: 'contato@exemplo.com.br',
+        clinic: 'Clínica Central',
+        healthPlans: 'Unimed',
+      ),
     );
     await provider.saveDoctor(doctorOf('d2', 'Ana', specialty: 'Dermatologia'));
 

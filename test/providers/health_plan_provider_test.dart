@@ -17,14 +17,20 @@ void main() {
     await DatabaseService.instance.close();
   });
 
-  HealthPlan planOf(String id, String name, String provider) {
+  HealthPlan planOf(
+    String id,
+    String name,
+    String provider, {
+    String? cardNumber,
+    List<String> specialties = const [],
+  }) {
     final now = DateTime.now().toUtc().toIso8601String();
     return HealthPlan(
       id: id,
       name: name,
       provider: provider,
-      cardNumber: '0000111122223333',
-      specialties: const ['Cardiologia', 'Oftalmologia'],
+      cardNumber: cardNumber,
+      specialties: specialties,
       notes: 'Rede própria',
       createdAt: now,
       updatedAt: now,
@@ -60,7 +66,15 @@ void main() {
 
   test('round-trip do banco preserva especialidades e cartão', () async {
     final provider = HealthPlanProvider();
-    await provider.saveHealthPlan(planOf('hp1', 'Unimed Nacional', 'Unimed'));
+    await provider.saveHealthPlan(
+      planOf(
+        'hp1',
+        'Unimed Nacional',
+        'Unimed',
+        cardNumber: '0000111122223333',
+        specialties: const ['Cardiologia', 'Oftalmologia'],
+      ),
+    );
 
     final reloaded = HealthPlanProvider();
     await reloaded.initialize();
@@ -83,7 +97,10 @@ void main() {
 
   test('search cobre nome, operadora e número do cartão', () async {
     final provider = HealthPlanProvider();
-    await provider.saveHealthPlan(planOf('hp1', 'Unimed Nacional', 'Unimed'));
+    await provider.saveHealthPlan(
+      planOf('hp1', 'Unimed Nacional', 'Unimed',
+          cardNumber: '0000111122223333'),
+    );
     await provider.saveHealthPlan(planOf('hp2', 'Amil 400', 'Amil'));
 
     expect(provider.search('unimed').map((p) => p.id), ['hp1']);
@@ -102,9 +119,21 @@ void main() {
 
   test('getBySpecialty filtra pela cobertura', () async {
     final provider = HealthPlanProvider();
-    await provider.saveHealthPlan(planOf('hp1', 'Unimed Nacional', 'Unimed'));
     await provider.saveHealthPlan(
-      planOf('hp2', 'Amil Dental', 'Amil').copyWith(specialties: ['Odontológico']),
+      planOf(
+        'hp1',
+        'Unimed Nacional',
+        'Unimed',
+        specialties: const ['Cardiologia', 'Oftalmologia'],
+      ),
+    );
+    await provider.saveHealthPlan(
+      planOf(
+        'hp2',
+        'Amil Dental',
+        'Amil',
+        specialties: ['Odontológico'],
+      ),
     );
     expect(provider.getBySpecialty('Cardiologia').map((p) => p.id), ['hp1']);
     expect(provider.getBySpecialty('Odontológico').map((p) => p.id), ['hp2']);

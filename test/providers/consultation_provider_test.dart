@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:remedios_app_flutter/models/consultation.dart';
+import 'package:remedios_app_flutter/models/doctor.dart';
 import 'package:remedios_app_flutter/providers/consultation_provider.dart';
+import 'package:remedios_app_flutter/providers/doctor_provider.dart';
 import 'package:remedios_app_flutter/services/database_service.dart';
 
 import '../database_setup.dart';
@@ -11,6 +13,11 @@ void main() {
 
   setUp(() async {
     await setupTestDatabase();
+    // A tabela consultations tem FK para doctors: semeia os médicos
+    // referenciados pelos testes antes de qualquer consulta.
+    final doctors = DoctorProvider();
+    await doctors.saveDoctor(const Doctor(id: 'd1', name: 'Dra. Ana'));
+    await doctors.saveDoctor(const Doctor(id: 'd2', name: 'Dr. Bruno'));
   });
 
   tearDown(() async {

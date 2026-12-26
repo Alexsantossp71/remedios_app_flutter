@@ -74,7 +74,16 @@ void main() {
     });
 
     test('princípio ativo ranque 5 e busca solta ranque 6', () {
-      expect(medicineOf().matchRank('dipi'), 5);
+      // 'dipi' é prefixo do NOME (rank 3) — para exercitar o rank 5,
+      // um medicamento cujo nome não começa pelo princípio ativo.
+      final bronco = Medicine(
+        name: 'Broncodil',
+        dosage: '',
+        presentation: 'XAROPE 2MG/ML',
+        activeIngredient: 'salbutamol',
+      );
+      expect(bronco.matchRank('salbut'), 5);
+      expect(bronco.matchRank('bronc'), 3);
       expect(medicineOf().matchRank('1234567'), 6,
           reason: 'número de registro aparece na busca solta');
     });

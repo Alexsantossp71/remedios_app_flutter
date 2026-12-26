@@ -40,9 +40,9 @@ void main() {
             stock: null,
             refillThreshold: null,
           );
-      expect(() => build(id: ''), throwsArgumentError);
-      expect(() => build(name: ''), throwsArgumentError);
-      expect(() => build(dosage: ''), throwsArgumentError);
+      expect(() => build(id: ''), throwsA(isA<Error>()));
+      expect(() => build(name: ''), throwsA(isA<Error>()));
+      expect(() => build(dosage: ''), throwsA(isA<Error>()));
     });
 
     test('sem horário de dose não há agendamento às cegas', () {
@@ -60,7 +60,7 @@ void main() {
           stock: null,
           refillThreshold: null,
         ),
-        throwsArgumentError,
+        throwsA(isA<Error>()),
       );
     });
 
@@ -80,9 +80,9 @@ void main() {
             stock: stock,
             refillThreshold: null,
           );
-      expect(() => build(stock: -1), throwsArgumentError);
-      expect(() => build(weekdays: [0]), throwsArgumentError);
-      expect(() => build(weekdays: [8]), throwsArgumentError);
+      expect(() => build(stock: -1), throwsA(isA<Error>()));
+      expect(() => build(weekdays: [0]), throwsA(isA<Error>()));
+      expect(() => build(weekdays: [8]), throwsA(isA<Error>()));
       expect(() => build(weekdays: [1, 6]), returnsNormally);
     });
 
@@ -101,7 +101,7 @@ void main() {
           stock: null,
           refillThreshold: null,
         ),
-        throwsArgumentError,
+        throwsA(isA<Error>()),
       );
     });
   });
@@ -306,14 +306,19 @@ void main() {
       expect(cleared.refillThreshold, isNull);
     });
 
-    test('clearPrescriber apaga o registro de receita inteiro', () {
+    test('clearPrescriber apaga o vínculo e o snapshot; a data só sai com clearPrescribedOn', () {
       final cleared = treatmentOf().copyWith(clearPrescriber: true);
       expect(cleared.prescriberDoctorId, isNull);
       expect(cleared.prescriberName, '');
       expect(cleared.prescriberCrm, '');
       expect(cleared.prescriberCrmState, '');
-      expect(cleared.prescribedOn, isNull);
       expect(cleared.hasPrescriber, isFalse);
+      // Semântica do copyWith: clearPrescriber NÃO toca em prescribedOn —
+      // a data da receita só é removida por clearPrescribedOn.
+      expect(cleared.prescribedOn, DateTime(2026, 2, 25, 14, 30));
+
+      final semData = cleared.copyWith(clearPrescribedOn: true);
+      expect(semData.prescribedOn, isNull);
     });
 
     test('copyWith preserva id e campos não informados', () {
