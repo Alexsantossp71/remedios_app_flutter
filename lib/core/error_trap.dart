@@ -26,6 +26,7 @@
 /// backup). A mesma regra do Sentry permanece para telemetria remota.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show ErrorCallback;
 
 import 'package:flutter/foundation.dart';
 
@@ -73,16 +74,15 @@ class ErrorTrapEntry {
 
 const int _kErrorTrapStackMaxChars = 2000;
 
-/// Assinatura do handler de erros de Dart não capturados
-/// (PlatformDispatcher.onError).
-typedef PlatformErrorHandler =
-    Future<bool> Function(Object error, StackTrace stack);
-
 final List<ErrorTrapEntry> _entries = <ErrorTrapEntry>[];
 ErrorTrapSink? _sink;
 bool _installed = false;
-FlutterErrorHandler? _previousFlutterHandler;
-PlatformErrorHandler? _previousPlatformHandler;
+
+/// Handlers anteriores — tipos do próprio SDK (foundation/dart:ui). O
+/// `onError` de PlatformDispatcher é SÍNCrono nas versões atuais (bool
+/// Function): o trap repassa a decisão do handler anterior sem async.
+FlutterExceptionHandler? _previousFlutterHandler;
+ErrorCallback? _previousPlatformHandler;
 
 /// Registros em memória, do mais antigo ao mais recente (máximo
 /// [kErrorTrapCapacity]).
@@ -115,9 +115,9 @@ void Function() installErrorTrap({ErrorTrapSink? sink}) {
   };
 
   _previousPlatformHandler = PlatformDispatcher.instance.onError;
-  Future<bool> trapPlatformError(Object error, StackTrace stack) async {
+  bool trapPlatformError(Object error, StackTrace stack) {
     _record(source: 'platform', message: error.toString(), stack: stack);
-    // true = tratado (consome o erro); repassa a resposta do handler
+    // true = tratado (consome o erro); repassa a decisão do handler
     // anterior — Sentry responde true quando capturou.
     final previous = _previousPlatformHandler;
     if (previous != null) return previous(error, stack);

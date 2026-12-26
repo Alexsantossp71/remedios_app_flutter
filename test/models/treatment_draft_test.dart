@@ -28,9 +28,9 @@ void main() {
         presentation: 'Cápsula 500mg',
         instructions: 'Tomar 1 cápsula a cada 8 horas por 7 dias',
         doseTimes: [
-          DoseTime(hour: 8),
-          DoseTime(hour: 16),
-          DoseTime(hour: 0),
+          DoseTime(hour: 8, minute: 0),
+          DoseTime(hour: 16, minute: 0),
+          DoseTime(hour: 0, minute: 0),
         ],
         endDate: null,
         frequency: TreatmentFrequency.everyOtherDay,
@@ -41,7 +41,7 @@ void main() {
       expect(draft.presentation, 'Cápsula 500mg');
       expect(draft.instructions, contains('a cada 8 horas'));
       expect(draft.doseTimes, hasLength(3));
-      expect(draft.doseTimes.first, const DoseTime(hour: 8));
+      expect(draft.doseTimes.first, const DoseTime(hour: 8, minute: 0));
       expect(draft.frequency, TreatmentFrequency.everyOtherDay);
     });
 

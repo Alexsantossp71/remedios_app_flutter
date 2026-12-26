@@ -46,7 +46,7 @@ void main() {
 
   group('Consultation round-trip', () {
     test('toJson → fromJson preserva todos os campos', () {
-      const consultation = Consultation(
+      final consultation = Consultation(
         id: 'c1',
         doctorId: 'd1',
         date: DateTime(2026, 6, 1, 10, 30),
@@ -68,7 +68,7 @@ void main() {
     });
 
     test('datas nulas sobrevivem ao round-trip', () {
-      const consultation = Consultation(
+      final consultation = Consultation(
         id: 'c2',
         doctorId: 'd2',
         date: DateTime(2026, 7, 10),
@@ -81,7 +81,7 @@ void main() {
 
   group('Consultation.copyWith — invariantes de status', () {
     test('returnDate só existe em consulta completada (ArgumentError)', () {
-      const consultation = Consultation(
+      final consultation = Consultation(
         id: 'c1',
         doctorId: 'd1',
         date: DateTime(2026, 6, 1),
@@ -97,7 +97,7 @@ void main() {
     });
 
     test('reverter para não-completada limpa o returnDate', () {
-      const completed = Consultation(
+      final completed = Consultation(
         id: 'c1',
         doctorId: 'd1',
         date: DateTime(2026, 6, 1),
@@ -112,7 +112,7 @@ void main() {
     });
 
     test('clearReturnDate e clearCompletedAt zeram campos explícitos', () {
-      const completed = Consultation(
+      final completed = Consultation(
         id: 'c1',
         doctorId: 'd1',
         date: DateTime(2026, 6, 1),
@@ -130,7 +130,7 @@ void main() {
     });
 
     test('copyWith sem argumentos preserva a identidade dos campos', () {
-      const consultation = Consultation(
+      final consultation = Consultation(
         id: 'c1',
         doctorId: 'd1',
         date: DateTime(2026, 6, 1),
@@ -163,7 +163,7 @@ void main() {
     });
 
     test('statusLabel usa os rótulos do enum', () {
-      const consultation = Consultation(
+      final consultation = Consultation(
         id: 'c1',
         doctorId: 'd1',
         date: DateTime(2026, 6, 1),

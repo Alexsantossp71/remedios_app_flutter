@@ -43,11 +43,11 @@ void main() {
       expect(errorTrapEntries.single.at.isUtc, isTrue);
     });
 
-    test('erro de Dart não capturado (platform) entra como fonte platform', () async {
+    test('erro de Dart não capturado (platform) entra como fonte platform', () {
       installErrorTrap(sink: FakeErrorTrapSink());
       final handler = PlatformDispatcher.instance.onError;
       expect(handler, isNotNull);
-      final handled = await handler!(StateError('fora da zona'), StackTrace.current);
+      final handled = handler!(StateError('fora da zona'), StackTrace.current);
       expect(errorTrapEntries.single.source, 'platform');
       // Sem handler anterior instalado: o trap não consome o erro (false).
       expect(handled, isFalse);
@@ -104,13 +104,13 @@ void main() {
           reason: 'handler anterior restabelecido');
     });
 
-    test('PlatformDispatcher.onError anterior decide o valor de retorno', () async {
-      Future<bool> anterior(Object error, StackTrace stack) async => true;
+    test('PlatformDispatcher.onError anterior decide o valor de retorno', () {
+      bool anterior(Object error, StackTrace stack) => true;
       PlatformDispatcher.instance.onError = anterior;
 
       installErrorTrap(sink: FakeErrorTrapSink());
       final handler = PlatformDispatcher.instance.onError!;
-      expect(await handler(StateError('x'), StackTrace.current), isTrue,
+      expect(handler(StateError('x'), StackTrace.current), isTrue,
           reason: 'resposta do handler anterior repassada');
 
       resetErrorTrap();

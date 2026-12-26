@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
-import 'error_trap_sink.dart' show ErrorTrapSink;
+import 'error_trap_sink.dart' show ErrorTrapSink, kErrorTrapCapacity;
 
 /// Sink de log de erros para plataformas IO (Android/iOS/macOS/Windows/
 /// Linux): arquivo `error_log.jsonl` no diretório de suporte da
