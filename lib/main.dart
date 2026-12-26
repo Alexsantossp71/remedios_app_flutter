@@ -5,6 +5,7 @@ import 'package:flutter_web_plugins/url_strategy.dart' show setUrlStrategy;
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'core/app_bootstrap.dart';
+import 'core/error_trap.dart' show installErrorTrap;
 import 'core/landing_route.dart';
 import 'core/observability.dart';
 import 'core/service_locator.dart';
@@ -47,6 +48,13 @@ Future<void> main() async {
   // Telemetria de erros só inicializa com DSN no build E consentimento
   // "Aceitar todos" — decisão pendente ou "apenas essenciais" = nada sai.
   await setupObservability(consent: CookieConsentService.instance.decision);
+
+  // M3: capturador global de erros independente do Sentry — buffer em
+  // memória + arquivo rotativo local, sempre ativo. Instalado DEPOIS do
+  // Sentry: os handlers anteriores são encadeados, então quando a
+  // telemetria está ativa o erro segue para ela também; quando não, nada
+  // se perde — o trap guarda a trilha local para diagnóstico.
+  installErrorTrap();
 
   final notifications = sl<NotificationService>();
   await notifications.init();
