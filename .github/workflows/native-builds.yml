@@ -57,7 +57,9 @@ jobs:
         include:
           - os: ubuntu-latest
             label: Android APK
-            run: flutter build apk --debug
+            # Release (assinado com chave debug, ver android/app/build.gradle.kts):
+            # produz APK instalável para distribuição direta pelo site.
+            run: flutter build apk --release
           - os: ubuntu-latest
             label: Linux
             run: flutter build linux --debug
@@ -98,3 +100,14 @@ jobs:
       - name: Upload build log info
         if: always()
         run: echo "build ${{ matrix.label }} concluído em $(date)"
+
+      # Distribuição direta (site/releases): publica o APK release como
+      # artefato da run para anexar à release do GitHub.
+      - name: Upload APK artifact
+        if: matrix.label == 'Android APK'
+        uses: actions/upload-artifact@v4
+        with:
+          name: remedios-android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 90
+          if-no-files-found: error
